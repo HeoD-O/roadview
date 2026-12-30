@@ -97,7 +97,7 @@ select,input{background:var(--deep);border:2px solid #5fa892;padding:0 10px;font
 #exits{width:min(680px,calc(100vw - 20px));padding:18px;height:min(860px,96dvh);max-height:96dvh;overflow:hidden}#exits[open]{display:flex;flex-direction:column}
 #exits h2{font-size:26px}#xbox{position:relative;flex:1 1 52%;min-height:190px;border-radius:8px;overflow:hidden;background:#dfe9e4}#xmap{position:absolute;inset:0;font-size:13px}
 #xhere{position:absolute;z-index:3;top:10px;left:50%;transform:translateX(-50%);background:#0c2f26;color:#fff;font-weight:700;padding:0 16px;white-space:nowrap}
-#exits #xmsg{margin:8px 0 0;font-weight:700}#xlist{flex:1 1 30%;min-height:76px;overflow-y:auto;margin-top:8px;align-content:start}#xlist button[aria-pressed=true]{background:#1f5fc4;border-color:#1f5fc4;color:#fff}#xlist button[aria-pressed=true] small{color:#fff}
+#exits #xmsg{margin:8px 0 0;font-weight:700}#xlist{flex:1 1 30%;min-height:76px;overflow-y:auto;margin-top:8px;align-content:start;grid-auto-rows:max-content}#xlist button[aria-pressed=true]{background:#1f5fc4;border-color:#1f5fc4;color:#fff}#xlist button[aria-pressed=true] small{color:#fff}
 #xend{padding-top:10px}#xend .go:disabled{background:#d6e2dc;color:#48665b}#xend .plain{min-height:38px}
 .pin{display:flex;flex-direction:column;align-items:center;min-height:0;padding:0 6px 4px;background:none;border-radius:0;font-weight:700;font-size:13px;line-height:1.2;color:#fff}
 .pin b{background:#1f5fc4;border:1.5px solid #fff;border-radius:5px;padding:3px 7px;margin-bottom:3px;white-space:nowrap}.pin i{width:15px;height:15px;border-radius:50%;background:#1f5fc4;border:3px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.5)}
