@@ -94,6 +94,8 @@ select,input{background:var(--deep);border:2px solid #5fa892;padding:0 10px;font
 #trip h2{margin:0;font-size:26px;font-weight:900;line-height:1.15}#dest{margin:4px 0 14px;color:var(--soft)}
 #trip dl{display:grid;grid-template-columns:repeat(3,1fr);margin:0 0 14px;border-block:2px solid var(--deep)}#trip dl div{padding:8px 0}#trip dt{font-size:14px;color:var(--soft)}#trip dd{margin:0;font-size:24px;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}
 #clue{margin:0 0 14px;font-weight:700;font-size:18px}#trip .qs button{flex:1 1 150px;text-align:center}
+#ride{background:#1f5fc4;color:#fff;font-weight:900;min-height:50px;margin-bottom:10px}
+#xform{display:flex;gap:8px;margin-bottom:10px}#xform input{background:#fff;color:#0c2f26;border-color:#0c705a}#exits #xform .go{width:auto;flex:none}#exits p{margin-bottom:10px}#xmsg:empty{display:none}
 #stride{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-bottom:10px}#stride button{background:var(--deep);border:2px solid #5fa892;font-weight:700;padding:0 4px}#stride button[aria-pressed=true]{background:#fff;color:#04382c;border-color:#fff}
 #imhome{min-height:48px;font-size:17px;margin-bottom:8px}
 #here{height:260px;margin-top:12px;border-radius:8px;overflow:hidden;color:#000}
@@ -111,8 +113,8 @@ input{min-height:48px;border-radius:8px;width:100%}
 .seg{border:0;padding:0;margin:0 0 16px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}#kind{grid-template-columns:repeat(3,1fr);grid-auto-flow:row}
 #setHome{display:grid;gap:14px;margin-bottom:16px}#setHome[hidden]{display:none}
 .keep{display:flex;align-items:center;gap:9px;font-weight:500;min-height:32px}.keep input{width:22px;height:22px;min-height:0;accent-color:var(--line);margin:0}
-#found{display:grid;gap:6px;margin-top:-6px}#found:empty{display:none}
-#found button{background:#fff;color:#04382c;text-align:left;padding:8px 13px;line-height:1.35;font-weight:700}#found small{display:block;font-size:14px;font-weight:500;color:#3a6456}
+#found{display:grid;gap:6px;margin-top:-6px}#found:empty{display:none}.picks{display:grid;gap:6px}.picks button{border:2px solid #b9d3c9}
+.picks button,#found button{background:#fff;color:#04382c;text-align:left;padding:8px 13px;line-height:1.35;font-weight:700}.picks small,#found small{display:block;font-size:14px;font-weight:500;color:#3a6456}
 #found button[aria-pressed=true]{background:var(--line)}
 .seg legend{font-weight:700;padding:0;margin-bottom:5px}
 .seg label{position:relative;display:block}.seg input{position:absolute;inset:0;opacity:0;min-height:0;height:100%;cursor:pointer}
@@ -175,9 +177,10 @@ dialog .plain{color:var(--sign);font-weight:700}
     <p id="dest"></p>
     <dl><div><dt>시간</dt><dd id="tTime">0:00</dd></div><div><dt>이동</dt><dd id="tMove">0번</dd></div><div><dt>힌트</dt><dd id="tHint">0번</dd></div></dl>
     <p id="clue" role="status">노란 화살표를 누르면 앞으로 갑니다.</p>
+    <button class="wide" id="ride" hidden></button>
     <div id="stride" role="group" aria-label="한 번에 가는 거리"></div>
     <button class="go wide" id="imhome">여기가 우리 집 앞이에요</button>
-    <div class="qs"><button id="hWay">집까지 거리와 방향</button><button id="hMap">지금 내 위치를 지도로</button></div>
+    <div class="qs"><button id="hWay">집까지 거리와 방향</button><button id="hMap">지금 내 위치를 지도로</button><button id="hIC">가까운 고속도로 입구</button></div>
     <div id="here" hidden></div>
     <button class="plain" id="giveup">포기하고 정답 보기</button>
   </section>
@@ -227,6 +230,13 @@ dialog .plain{color:var(--sign);font-weight:700}
     <p class="src" id="stat"></p>
   </form>
 </div>
+
+<dialog id="exits" aria-labelledby="xtitle">
+  <h2 id="xtitle">어느 출구로 나갈까요?</h2><p id="xfrom"></p>
+  <form id="xform"><input id="xname" type="text" autocomplete="off" enterkeyhint="search" aria-label="출구 이름" placeholder="출구 이름 (예: 대전)"><button class="go">찾기</button></form>
+  <p id="xmsg" role="status"></p><div class="picks" id="xlist"></div>
+  <button class="plain" id="xclose">타지 않기</button>
+</dialog>
 
 <dialog id="leave" aria-labelledby="ltitle">
   <h2 id="ltitle">이 판을 그만둘까요?</h2><p>지금까지 한 내용은 사라지고 처음 화면으로 돌아갑니다. 전적에는 남지 않아요.</p>
@@ -599,9 +609,9 @@ async function startHome(){
       const pt=await show(id,p,true),d=gap(pt,goal.pt)*1000;if(d>away*.7&&d<away*1.35)from={id,pt,d};
     }catch(e){if(++bad>4)throw e}}
     if(!from)throw new Error('none');
-    H={goal,home:house.p,near:Math.max(40,gap(goal.pt,house.p)*1000+15),from,pos:from.pt,id:+from.id,path:[from.pt],moves:0,hints:0,t0:Date.now(),over:false};
+    H={goal,home:house.p,near:Math.max(40,gap(goal.pt,house.p)*1000+15),from,pos:from.pt,id:+from.id,path:[from.pt],moves:0,hints:0,rides:0,ic:null,icAt:null,riding:false,t0:Date.now(),over:false};
     const mine=rv;for(const n of ['panoid_changed','position_changed'])kakao.maps.event.addListener(mine,n,()=>{if(mine===rv)step()});
-    strides(from.d);$('dest').textContent=`${house.name}, 여기서 약 ${meters(from.d)}`;$('clue').textContent='노란 화살표를 누르면 앞으로 갑니다.';$('here').hidden=true;$('here').replaceChildren();$('trip').scrollTop=0;tick();
+    strides(from.d);$('ride').hidden=true;seekIC();$('dest').textContent=`${house.name}, 여기서 약 ${meters(from.d)}`;$('clue').textContent='노란 화살표를 누르면 앞으로 갑니다.';$('here').hidden=true;$('here').replaceChildren();$('trip').scrollTop=0;tick();
   }catch(e){
     H=null;rv=null;$('rv').replaceChildren();viewMode(false);$('start').hidden=false;$('err').hidden=false;
     $('err').textContent={key:KEYERR,pick:'검색 결과에서 집을 고른 다음 출발을 눌러 주세요.',noaddr:'주소를 찾지 못했습니다. 도로명 주소나 건물 이름으로 다시 적어 주세요.',nohome:'집 근처 400m 안에 로드뷰가 없어 이 주소로는 할 수 없습니다.',none:'이 거리에서 출발할 길을 찾지 못했습니다. 출발 거리를 바꿔 보세요.'}[e.message]||'카카오맵 연결이 불안정합니다. 잠시 뒤 다시 시도해 주세요.';
@@ -613,17 +623,25 @@ async function startHome(){
 const left=()=>gap(H.pos,H.home)*1000;
 $('imhome').onclick=()=>{if(!H||H.over||walking)return;if(Math.min(left(),gap(H.pos,H.goal.pt)*1000)<=150)arrive(true);else $('clue').textContent='아직 집 앞이 아니에요. 조금 더 찾아보세요.'};
 function step(){
-  if(!H||H.over)return;const q=rv.getPosition(),id=+rv.getPanoId();if(!q)return;
+  if(!H||H.over||H.riding)return;const q=rv.getPosition(),id=+rv.getPanoId();if(!q)return;
   const pt=[q.getLng(),q.getLat()];
   if(id!==H.id){H.id=id;H.moves++}
   if(gap(pt,H.pos)>.001){H.pos=pt;H.path.push(pt)}
   tick();
-  if(id===+H.goal.id||gap(H.pos,H.goal.pt)*1000<=30||left()<=H.near)arrive(true);
+  if(id===+H.goal.id||gap(H.pos,H.goal.pt)*1000<=30||left()<=H.near)return arrive(true);
+  seekIC();
 }
 /* 큰 이동 버튼: 보는 방향 앞(뒤)쪽의 가장 가까운 촬영 지점으로 옮긴다.
    반경을 거리의 절반쯤으로 잡아 엉뚱한 방향의 지점은 걸리지 않게 하고, 없으면 양옆으로 조금씩 넓혀 찾는다. */
 let walking=false;
 function say(t){$('nomove').textContent=t;$('nomove').hidden=false;clearTimeout(tip);tip=setTimeout(()=>$('nomove').hidden=true,1800)}
+/* 지금 로드뷰를 다른 지점으로 바꾸고 자리 잡을 때까지 기다린다 */
+async function hop(me,id){
+  const at=()=>{const q=me.getPosition();return q&&[q.getLng(),q.getLat()]},was=at();
+  me.setPanoId(id,new kakao.maps.LatLng(was[1],was[0]));
+  for(let i=0;i<40;i++){await new Promise(f=>setTimeout(f,75));const q=at();if(+me.getPanoId()===+id&&q&&gap(was,q)>.001)return q}
+  return at();
+}
 async function walk(back){
   if(walking||!H||H.over)return;walking=true;$('pad').classList.add('busy');
   const me=rv,run=H;
@@ -639,8 +657,7 @@ async function walk(back){
     }
     if(me!==rv||run!==H)return;
     if(!hit)return say(!one?'그쪽에는 갈 길이 없어요. 방향이나 보폭을 바꿔 보세요.':back?'뒤쪽으로는 길이 없어요.':'앞쪽으로는 길이 없어요. 방향을 돌려 보세요.');
-    me.setPanoId(hit,new kakao.maps.LatLng(from[1],from[0]));
-    for(let i=0;i<40;i++){await new Promise(f=>setTimeout(f,75));const q=me.getPosition();if(+me.getPanoId()===+hit&&q&&gap(from,[q.getLng(),q.getLat()])>.001)break}
+    await hop(me,hit);
     if(me!==rv||run!==H)return;
     step();
     const go=one&&gap(from,H.pos)*1000>4&&!back?bearing(from,H.pos):v.pan; /* 굽은 길을 따라 시선도 돌린다 */
@@ -650,9 +667,62 @@ async function walk(back){
 }
 const spin=a=>{if(!H||H.over||!rv||walking)return;const v=rv.getViewpoint();rv.setViewpoint({pan:(v.pan+a+360)%360,tilt:v.tilt,zoom:v.zoom})};
 $('pGo').onclick=()=>walk(false);$('pBack').onclick=()=>walk(true);$('pLeft').onclick=()=>spin(-45);$('pRight').onclick=()=>spin(45);
-addEventListener('keydown',e=>{if(!H||H.over||$('leave').open)return;const f={ArrowUp:()=>walk(false),ArrowDown:()=>walk(true),ArrowLeft:()=>spin(-45),ArrowRight:()=>spin(45)}[e.key];if(f&&!/INPUT|SELECT/.test(e.target.tagName)){e.preventDefault();e.stopPropagation();f()}},true);
+addEventListener('keydown',e=>{if(!H||H.over||$('leave').open||$('exits').open)return;const f={ArrowUp:()=>walk(false),ArrowDown:()=>walk(true),ArrowLeft:()=>spin(-45),ArrowRight:()=>spin(45)}[e.key];if(f&&!/INPUT|SELECT/.test(e.target.tagName)){e.preventDefault();e.stopPropagation();f()}},true);
 /* 휴대폰은 주소창이 접히면서 화면 크기가 바뀐다. 그때마다 로드뷰에 알려야 누르는 위치가 맞는다 */
 const vo=new ResizeObserver(()=>rv?.relayout());vo.observe($('view'));
+/* ── 고속도로 ──
+   카카오 장소 분류가 '고속도로IC'인 곳을 입구·출구로 쓴다. 육지 고속도로는 모두 이어져 있어 어느 출구로든 나갈 수 있다. */
+async function findIC(word,p,r,pages=1){
+  const got=[];
+  await within(9000,ok=>places.keywordSearch(word,(d,st,pg)=>{
+    if(st==='ERROR')return ok();if(st==='OK')got.push(...d);
+    if(st==='OK'&&pg?.hasNextPage&&--pages>0)pg.nextPage();else ok();
+  },p?{location:new kakao.maps.LatLng(p[1],p[0]),radius:r,sort:kakao.maps.services.SortBy.DISTANCE}:{}));
+  const seen=new Set();
+  return got.filter(v=>/고속도로IC/.test(v.category_name)&&!seen.has(v.place_name)&&seen.add(v.place_name)).map(v=>({name:v.place_name,sub:v.address_name,p:[+v.x,+v.y]}));
+}
+const nearIC=async(p,r,pages)=>(await findIC('고속도로IC',p,r,pages)).sort((a,b)=>gap(p,a.p)-gap(p,b.p));
+/* 100m쯤 움직일 때마다 근처에 입구가 있는지 살핀다 */
+async function seekIC(){
+  const run=H;if(run.icAt&&gap(run.icAt,run.pos)<.08)return;run.icAt=run.pos;
+  try{const a=(await nearIC(run.pos,800))[0];if(run!==H||run.over)return;
+    const fresh=a&&a.name!==run.ic?.name;run.ic=a||null;$('ride').hidden=!a;if(a)$('ride').textContent=`${a.name}에서 고속도로 타기`;if(fresh)say('고속도로 입구를 찾았어요!');
+  }catch(e){}
+}
+$('hIC').onclick=async()=>{const run=H;if(!run||run.over)return;$('clue').textContent='입구를 찾는 중';
+  try{const a=(await nearIC(run.pos,20000,2))[0];if(run!==H||run.over)return;run.hints++;
+    $('clue').textContent=a?`가까운 입구는 ${WAY[Math.round(bearing(run.pos,a.p)/45)%8]}쪽 ${meters(gap(run.pos,a.p)*1000)}, ${a.name}`:'20km 안에는 고속도로 입구가 없어요.';tick();
+  }catch(e){$('clue').textContent='연결이 느려요. 다시 눌러 주세요.'}};
+function listExits(a){
+  const run=H;a=a.filter(v=>v.name!==run.ic.name).slice(0,12);
+  $('xlist').replaceChildren(...a.map(v=>{const b=document.createElement('button'),m=document.createElement('small');b.textContent=v.name;m.textContent=`${v.sub}, ${WAY[Math.round(bearing(run.pos,v.p)/45)%8]}쪽 ${meters(gap(run.pos,v.p)*1000)}`;b.append(m);b.onclick=()=>drive(v);return b}));
+  $('xmsg').textContent=a.length?'':'그런 이름의 출구가 없어요. 도시 이름이나 나들목 이름으로 찾아보세요.';
+}
+$('ride').onclick=async()=>{if(!H?.ic||H.over||walking)return;$('xfrom').textContent=`${H.ic.name}에서 들어갑니다. 가까운 출구를 고르거나, 먼 출구는 이름으로 찾으세요.`;$('xname').value='';$('xlist').replaceChildren();$('xmsg').textContent='가까운 출구를 찾는 중';$('exits').showModal();
+  try{listExits(await nearIC(H.pos,20000,3))}catch(e){$('xmsg').textContent='연결이 느려요. 이름으로 찾아보세요.'}};
+$('xform').onsubmit=async e=>{e.preventDefault();const t=$('xname').value.trim().replace(/\s*(IC|나들목)$/i,'');if(!t)return;$('xmsg').textContent='찾는 중';
+  try{const a=await findIC(t+'IC',null,0,2);listExits([...a.filter(v=>v.name.includes(t)),...a.filter(v=>!v.name.includes(t))])}catch(e){$('xmsg').textContent='연결이 느려요. 다시 찾아 주세요.'}};
+$('xclose').onclick=()=>$('exits').close();
+/* 출구 근처 지점을 차례로 보며 고속도로 본선이 아닌 일반 도로에 내린다 */
+async function drive(x){
+  if(walking||!H||H.over)return;const run=H,me=rv;walking=true;run.riding=true;$('exits').close();$('wait').textContent=`${x.name}까지 고속도로를 달리는 중`;$('wait').hidden=false;
+  let ok=false;
+  try{
+    const ring=r=>Array.from({length:8},(_,i)=>shift(x.p,r*Math.sin(i*Math.PI/4),r*Math.cos(i*Math.PI/4)));
+    const ids=[...new Set((await Promise.all([[x.p],ring(250),ring(450),ring(700)].flat().map(p=>nearest(p,150)))).filter(Boolean).map(Number))].filter(id=>id!==+me.getPanoId());
+    let first=0;
+    for(const id of ids.slice(0,12)){
+      await hop(me,id);await new Promise(f=>setTimeout(f,450));first||=id;
+      const t=await roads();if(t.length&&!t.some(n=>/고속/.test(n))){ok=true;break}
+      if(run!==H)return;
+    }
+    if(!ok&&first){await hop(me,first);ok=true}
+  }catch(e){}
+  finally{walking=false;run.riding=false;$('wait').hidden=true}
+  if(run!==H)return;
+  if(!ok&&!H.over){if(+me.getPanoId()!==H.id)me.setPanoId(H.id,new kakao.maps.LatLng(H.pos[1],H.pos[0]));return say('그 출구에는 로드뷰가 없어요. 다른 출구를 골라 주세요.')}
+  run.rides++;run.ic=null;$('ride').hidden=true;$('clue').textContent=`${x.name}로 나왔습니다.`;step();
+}
 const passed=()=>Math.round(((H.end||Date.now())-H.t0)/1000);
 function tick(){if(!H)return;$('tTime').textContent=clock(passed());$('tMove').textContent=H.moves+'번';$('tHint').textContent=H.hints+'번'}
 setInterval(()=>{if(H&&!H.over)tick()},1000);
@@ -663,7 +733,7 @@ function arrive(win){
   if(!H||H.over)return;H.over=true;H.end=Date.now();tick();
   const walked=H.path.reduce((a,p,i)=>i?a+gap(H.path[i-1],p)*1000:0,0),t=passed();
   $('etitle').textContent=win?'집에 도착했습니다':'집은 여기였습니다';
-  $('edesc').textContent=`${t>=60?Math.floor(t/60)+'분 ':''}${t%60}초 동안 ${H.moves}번 움직여 ${meters(walked)}를 갔습니다. 힌트는 ${H.hints}번 썼어요.`+(win?'':` 집까지 ${meters(left())} 남았습니다.`);
+  $('edesc').textContent=`${t>=60?Math.floor(t/60)+'분 ':''}${t%60}초 동안 ${H.moves}번 움직여 ${meters(walked)}를 갔습니다. 힌트는 ${H.hints}번 썼어요.${H.rides?` 고속도로는 ${H.rides}번 탔습니다.`:''}`+(win?'':` 집까지 ${meters(left())} 남았습니다.`);
   $('links').hidden=true;$('end').showModal();$('where').replaceChildren();
   const L=p=>new kakao.maps.LatLng(p[1],p[0]),m=new kakao.maps.Map($('where'),{center:L(H.home),level:5}),b=new kakao.maps.LatLngBounds();
   new kakao.maps.Polyline({map:m,path:H.path.map(L),strokeWeight:5,strokeColor:'#e0472b',strokeOpacity:.9});
