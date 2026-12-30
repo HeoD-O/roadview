@@ -1,0 +1,18 @@
+{
+  "id": "/roadview/",
+  "name": "로드뷰 스무고개",
+  "short_name": "로드뷰고개",
+  "description": "로드뷰를 보고 질문으로 범위를 좁혀 현재 위치를 맞히는 게임",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#04604a",
+  "theme_color": "#04604a",
+  "categories": ["games"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>로드뷰 스무고개</title>
+<meta name="theme-color" content="#04604a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;900&display=swap">
 <style>
 /* 도로 표지판의 초록, 차선의 노랑, 노면의 검정 */
@@ -92,6 +96,7 @@ h1{font-size:clamp(34px,5vw,52px);font-weight:900;line-height:1.05;margin:0 0 12
 label{display:grid;gap:5px;font-weight:700}
 input{min-height:48px;border-radius:8px;width:100%}
 .row{margin-bottom:14px}
+#install{margin-top:10px;background:none;border:2px solid #fff;font-weight:700}
 #kind{border:0;padding:0;margin:0 0 16px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #kind legend{font-weight:700;padding:0;margin-bottom:5px}
 #kind label{position:relative;display:block}#kind input{position:absolute;inset:0;opacity:0;min-height:0;height:100%;cursor:pointer}
@@ -175,6 +180,7 @@ dialog .plain{color:var(--sign);font-weight:700}
     </div>
     <p id="err" role="alert" hidden></p>
     <button class="go wide" id="play">출발</button>
+    <button class="wide" type="button" id="install" hidden>앱으로 설치</button>
     <p class="src" id="stat"></p>
   </form>
 </div>
@@ -515,6 +521,13 @@ const tipNow=()=>$('kindtip').textContent=TIP[kindNow()];
 $('kind').onchange=tipNow;tipNow();
 function stat(){const s=store.get('stat');$('stat').textContent=s?.n?`지금까지 ${s.n}판, ${s.w}번 정답${s.w?`, 평균 ${(s.sum/s.w).toFixed(1)}고개`:''}`:''}
 stat();
+
+/* 앱 설치: 크롬이 설치할 수 있다고 알려 주면 버튼을 보인다 */
+let installer=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e;$('install').hidden=false});
+addEventListener('appinstalled',()=>{installer=null;$('install').hidden=true});
+$('install').onclick=async()=>{const e=installer;if(!e)return;installer=null;$('install').hidden=true;e.prompt();await e.userChoice};
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('setup').onsubmit=e=>{e.preventDefault();
   if(!KAKAO_KEY&&!$('key').value.trim()){$('err').hidden=false;$('err').textContent='카카오 JavaScript 키를 먼저 넣어 주세요.';return $('key').focus()}
   opts={scope:$('scope').value,turns:+$('turns').value,kind:kindNow()};store.set('kind',opts.kind);start()};
