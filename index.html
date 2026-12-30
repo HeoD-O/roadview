@@ -29,7 +29,6 @@ select,input{background:var(--deep);border:2px solid #5fa892;padding:0 10px;font
 #wait{position:absolute;inset:0;z-index:6;display:grid;place-content:center;text-align:center;background:var(--road);font-weight:700;padding:20px}
 #wait::before{content:'';height:8px;width:200px;margin:0 auto 18px;background:repeating-linear-gradient(90deg,var(--line) 0 32px,transparent 32px 56px);animation:drive .7s linear infinite}
 @keyframes drive{to{background-position:-56px 0}}
-#scene{position:absolute;inset:0;width:100%;height:100%}
 
 #panel{background:var(--sign);display:grid;grid-template:auto minmax(230px,1.1fr) auto minmax(0,1fr)/minmax(0,1fr)}
 #top{padding:14px 16px 10px}
@@ -155,7 +154,6 @@ dialog .plain{color:var(--sign);font-weight:700}
     </div>
     <p id="err" role="alert" hidden></p>
     <button class="go wide" id="play">출발</button>
-    <button class="plain" type="button" id="practice">키 없이 질문 연습만 해보기</button>
     <p class="src" id="stat"></p>
   </form>
 </div>
@@ -246,7 +244,7 @@ for(const [h,qs] of Object.entries(FIXED)) for(const q of qs){const b=document.c
 document.querySelectorAll('.make').forEach(m=>{const k=MAKE[m.dataset.m];k.b=m.querySelector('button');k.b.onclick=()=>ask(k.q());m.onchange=()=>refreshAsk()});
 
 /* ── 게임 상태 ── */
-let G = null, busy = false, opts = {scope:'전국',turns:20,practice:false};
+let G = null, busy = false, opts = {scope:'전국',turns:20};
 const useful = q => {const v=new Set();for(const u of G.left){const r=q.can(u);if(r===null)return true;v.add(r);if(v.size>1)return true}return false};
 const open = q => G && !G.over && !busy && G.log.length<G.max && !G.log.some(l=>l.text===q.text) && useful(q);
 function ask(q){
@@ -269,13 +267,12 @@ function shoot(){
 function finish(win){
   G.over=true;if(!win)G.left=[G.ans];draw();
   const used=G.log.length,[x,y]=G.pt,s=store.get('stat')||{n:0,w:0,sum:0};
-  if(!opts.practice){s.n++;if(win){s.w++;s.sum+=used}store.set('stat',s)}
+  s.n++;if(win){s.w++;s.sum+=used}store.set('stat',s);
   $('etitle').textContent=win?`정답, ${G.ans.full}`:`정답은 ${G.ans.full}`;
   $('edesc').textContent=win?(used>G.max?'마지막 기회에 맞혔습니다.':`${used}고개 만에 맞혔습니다. ${G.max-used}고개가 남았어요.`):`${G.max}고개를 모두 썼습니다. 후보를 ${G.log.at(-1).to+1}곳까지 좁혔어요.`;
-  $('where').hidden=$('links').hidden=opts.practice;
   $('links').innerHTML=`<a target="_blank" rel="noopener" href="https://map.kakao.com/link/map/${encodeURIComponent('출제 위치')},${y},${x}">카카오맵에서 보기</a><a target="_blank" rel="noopener" href="https://map.kakao.com/link/roadview/${y},${x}">로드뷰로 보기</a>`;
   $('end').showModal();
-  if(!opts.practice){$('where').textContent='';const at=new kakao.maps.LatLng(y,x),m=new kakao.maps.Map($('where'),{center:at,level:9});new kakao.maps.Marker({map:m,position:at})}
+  $('where').textContent='';const at=new kakao.maps.LatLng(y,x),m=new kakao.maps.Map($('where'),{center:at,level:9});new kakao.maps.Marker({map:m,position:at});
 }
 
 /* ── 그리기 ── */
@@ -396,16 +393,10 @@ async function start(){
   const pool=opts.scope==='전국'?U:U.filter(u=>u.zone===opts.scope);
   $('err').hidden=true;$('play').disabled=true;$('play').textContent='준비 중';
   try{
-    let s;
-    if(opts.practice){
-      rv=null;$('rv').innerHTML='<div></div>';const art=document.querySelector('.art').cloneNode(true);art.id='scene';art.removeAttribute('class');$('rv').firstChild.append(art);
-      const ans=pickOne(pool);s={ans,pt:randomIn(ans),id:0};
-    }else{
-      await loadSdk(KAKAO_KEY||$('key').value.trim());store.set('key',$('key').value.trim());
-      $('start').hidden=true;$('wait').hidden=false;s=await spot(pool);
-    }
+    await loadSdk(KAKAO_KEY||$('key').value.trim());store.set('key',$('key').value.trim());
+    $('start').hidden=true;$('wait').hidden=false;const s=await spot(pool);
     G={...s,left:[...pool],log:[],bad:[],sel:null,max:opts.turns,over:false};
-    $('start').hidden=true;$('home').hidden=opts.practice;tab('ask');$('ask').scrollTop=0;
+    $('start').hidden=true;tab('ask');$('ask').scrollTop=0;
   }catch(e){
     $('start').hidden=false;$('err').hidden=false;
     $('err').textContent=e.message==='key'?'카카오맵을 불러오지 못했습니다. 키가 맞는지, 카카오맵 사용 설정이 켜져 있는지, 이 주소가 JavaScript SDK 도메인에 등록됐는지 확인해 주세요.':'로드뷰를 찾지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
@@ -419,11 +410,9 @@ $('origin').textContent=http?location.origin:'http://localhost:8080';
 $('key').value=store.get('key')||'';$('keybox').hidden=!!KAKAO_KEY;
 function stat(){const s=store.get('stat');$('stat').textContent=s?.n?`지금까지 ${s.n}판, ${s.w}번 정답${s.w?`, 평균 ${(s.sum/s.w).toFixed(1)}고개`:''}`:''}
 stat();
-function go(practice){opts={scope:$('scope').value,turns:+$('turns').value,practice};start()}
 $('setup').onsubmit=e=>{e.preventDefault();
   if(!KAKAO_KEY&&!$('key').value.trim()){$('err').hidden=false;$('err').textContent='카카오 JavaScript 키를 먼저 넣어 주세요.';return $('key').focus()}
-  go(false)};
-$('practice').onclick=()=>go(true);
+  opts={scope:$('scope').value,turns:+$('turns').value};start()};
 $('again').onclick=()=>{$('end').close();start()};
 $('quit').onclick=()=>{$('end').close();stat();$('start').hidden=false};
 $('end').addEventListener('cancel',e=>e.preventDefault());
