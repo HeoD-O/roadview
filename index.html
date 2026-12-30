@@ -32,6 +32,9 @@ select,input{background:var(--deep);border:2px solid #5fa892;padding:0 10px;font
 #home{left:12px;display:flex;align-items:center;gap:7px}
 #look{position:absolute;inset:0;z-index:3;touch-action:none;cursor:grab}#look:active{cursor:grabbing}#look:focus-visible{outline-offset:-4px}
 #nomove{position:absolute;z-index:4;left:50%;top:64px;transform:translateX(-50%);margin:0;padding:7px 14px;border-radius:8px;background:rgba(20,24,25,.88);font-weight:700;white-space:nowrap;pointer-events:none}
+#pad{position:absolute;z-index:5;left:50%;bottom:34px;transform:translateX(-50%);display:flex;gap:8px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#pad button{width:58px;height:58px;display:grid;place-items:center;padding:0;border-radius:14px;background:rgba(20,24,25,.86);-webkit-tap-highlight-color:transparent}
+#pad #pGo{background:var(--line);color:#1d1a08}#pad button:active{transform:scale(.94)}#pad.busy #pGo,#pad.busy #pBack{opacity:.6}
 #eye{position:absolute;z-index:5;right:12px;bottom:12px;display:grid;gap:6px}
 #eye button{width:44px;background:rgba(20,24,25,.82);font-size:20px;font-weight:900;display:grid;place-items:center;padding:0}
 #big{right:12px;display:none}
@@ -139,6 +142,12 @@ dialog .plain{color:var(--sign);font-weight:700}
     <div id="look" tabindex="0" role="application" aria-label="로드뷰 둘러보기. 끌거나 화살표 키로 돌려 봅니다"></div>
     <p id="nomove" role="status" hidden>이동은 할 수 없어요. 끌어서 둘러보세요.</p>
     <div id="eye"><button id="ein" aria-label="로드뷰 확대">+</button><button id="eout" aria-label="로드뷰 축소">−</button><button id="north" aria-label="북쪽 보기"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 1l5 11H7z" fill="#ff6b52"/><path d="M12 23l5-11H7z" fill="#fff"/></svg></button></div>
+    <div id="pad" hidden>
+      <button id="pLeft" aria-label="왼쪽으로 돌기"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h9a6 6 0 0 1 6 6v3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="pBack" aria-label="뒤로 가기"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 4v16M5 13l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="pGo" aria-label="앞으로 가기"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="pRight" aria-label="오른쪽으로 돌기"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M15 5l5 5-5 5M20 10h-9a6 6 0 0 0-6 6v3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
     <button class="chip" id="home"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z" fill="currentColor"/></svg>홈</button>
     <button class="chip" id="big">크게 보기</button>
     <div id="wait" hidden>로드뷰가 있는 길을 찾는 중</div>
@@ -163,7 +172,7 @@ dialog .plain{color:var(--sign);font-weight:700}
     <h2>집 앞까지 찾아가세요</h2>
     <p id="dest"></p>
     <dl><div><dt>시간</dt><dd id="tTime">0:00</dd></div><div><dt>이동</dt><dd id="tMove">0번</dd></div><div><dt>힌트</dt><dd id="tHint">0번</dd></div></dl>
-    <p id="clue" role="status">길 위의 화살표를 눌러 움직이세요.</p>
+    <p id="clue" role="status">노란 화살표를 누르면 앞으로 갑니다.</p>
     <div class="qs"><button id="hWay">집까지 거리와 방향</button><button id="hMap">지금 내 위치를 지도로</button></div>
     <div id="here" hidden></div>
     <button class="plain" id="giveup">포기하고 정답 보기</button>
@@ -509,7 +518,7 @@ look.addEventListener('pointermove',e=>{
   turn((a[0]-b[0])*deg(),(b[1]-a[1])*deg());
 });
 look.addEventListener('pointercancel',e=>F.delete(e.pointerId));
-look.addEventListener('pointerup',e=>{if(!F.delete(e.pointerId)||far>=5)return;$('nomove').hidden=false;clearTimeout(tip);tip=setTimeout(()=>$('nomove').hidden=true,1800)});
+look.addEventListener('pointerup',e=>{if(!F.delete(e.pointerId)||far>=5)return;say('이동은 할 수 없어요. 끌어서 둘러보세요.')});
 look.addEventListener('wheel',e=>{e.preventDefault();zoomTo(zoomF-e.deltaY*.005)},{passive:false});
 look.addEventListener('keydown',e=>{const k={ArrowLeft:[-15,0],ArrowRight:[15,0],ArrowUp:[0,10],ArrowDown:[0,-10]}[e.key];if(k){e.preventDefault();turn(...k)}});
 $('ein').onclick=()=>zoomTo(eye.zoom+1);$('eout').onclick=()=>zoomTo(eye.zoom-1);$('north').onclick=()=>turn(-eye.pan,0);
@@ -530,7 +539,7 @@ let H=null,house=null;
 const WAY=['북','북동','동','남동','남','남서','서','북서'];
 const meters=m=>m<1000?Math.round(m/10)*10+'m':(m/1000).toFixed(1)+'km';
 const clock=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
-function viewMode(find){$('game').classList.toggle('find',find);$('panel').hidden=find;$('trip').hidden=!find;$('look').hidden=$('eye').hidden=find;$('nomove').hidden=true}
+function viewMode(find){$('game').classList.toggle('find',find);$('panel').hidden=find;$('trip').hidden=!find;$('look').hidden=$('eye').hidden=find;$('pad').hidden=!find;$('nomove').hidden=true}
 async function lookup(text){
   const call=run=>within(8000,ok=>run((d,st)=>ok(st==='ERROR'?null:st==='OK'?d:[])));
   const a=await call(cb=>geo.addressSearch(text,cb)),b=a&&a.length?[]:await call(cb=>places.keywordSearch(text,cb));
@@ -566,7 +575,7 @@ async function startHome(){
     if(!from)throw new Error('none');
     H={goal,from,pos:from.pt,id:+from.id,path:[from.pt],moves:0,hints:0,t0:Date.now(),over:false};
     const mine=rv;for(const n of ['panoid_changed','position_changed'])kakao.maps.event.addListener(mine,n,()=>{if(mine===rv)step()});
-    $('dest').textContent=`${house.name}, 여기서 약 ${meters(from.d)}`;$('clue').textContent='길 위의 화살표를 눌러 움직이세요.';$('here').hidden=true;$('here').replaceChildren();$('trip').scrollTop=0;tick();
+    $('dest').textContent=`${house.name}, 여기서 약 ${meters(from.d)}`;$('clue').textContent='노란 화살표를 누르면 앞으로 갑니다.';$('here').hidden=true;$('here').replaceChildren();$('trip').scrollTop=0;tick();
   }catch(e){
     H=null;rv=null;$('rv').replaceChildren();viewMode(false);$('start').hidden=false;$('err').hidden=false;
     $('err').textContent={key:KEYERR,pick:'검색 결과에서 집을 고른 다음 출발을 눌러 주세요.',noaddr:'주소를 찾지 못했습니다. 도로명 주소나 건물 이름으로 다시 적어 주세요.',nohome:'집 근처 400m 안에 로드뷰가 없어 이 주소로는 할 수 없습니다.',none:'이 거리에서 출발할 길을 찾지 못했습니다. 출발 거리를 바꿔 보세요.'}[e.message]||'카카오맵 연결이 불안정합니다. 잠시 뒤 다시 시도해 주세요.';
@@ -581,6 +590,38 @@ function step(){
   tick();
   if(id===+H.goal.id||gap(H.pos,H.goal.pt)*1000<=25)arrive(true);
 }
+/* 큰 이동 버튼: 보는 방향 앞(뒤)쪽의 가장 가까운 촬영 지점으로 옮긴다.
+   반경을 거리의 절반쯤으로 잡아 엉뚱한 방향의 지점은 걸리지 않게 하고, 없으면 양옆으로 조금씩 넓혀 찾는다. */
+let walking=false;
+function say(t){$('nomove').textContent=t;$('nomove').hidden=false;clearTimeout(tip);tip=setTimeout(()=>$('nomove').hidden=true,1800)}
+async function walk(back){
+  if(walking||!H||H.over)return;walking=true;$('pad').classList.add('busy');
+  const me=rv,run=H;
+  try{
+    const v=me.getViewpoint(),from=H.pos,now=+me.getPanoId(),dir=v.pan+(back?180:0);let hit=0;
+    for(const turns of [[0],[-35,35],[-65,65]]){
+      for(const [d,rad] of [[10,6],[17,9],[27,14],[40,20]]){
+        const ids=await Promise.all(turns.map(t=>{const a=(dir+t)*Math.PI/180;return nearest(shift(from,d*Math.sin(a),d*Math.cos(a)),rad)}));
+        if(hit=ids.find(id=>id&&+id!==now))break;
+      }
+      if(hit)break;
+    }
+    if(me!==rv||run!==H)return;
+    if(!hit)return say(back?'뒤쪽으로는 길이 없어요.':'앞쪽으로는 길이 없어요. 방향을 돌려 보세요.');
+    me.setPanoId(hit,new kakao.maps.LatLng(from[1],from[0]));
+    for(let i=0;i<40;i++){await new Promise(f=>setTimeout(f,75));const q=me.getPosition();if(+me.getPanoId()===+hit&&q&&gap(from,[q.getLng(),q.getLat()])>.001)break}
+    if(me!==rv||run!==H)return;
+    step();
+    const go=gap(from,H.pos)*1000>4&&!back?bearing(from,H.pos):v.pan; /* 굽은 길을 따라 시선도 돌린다 */
+    me.setViewpoint({pan:go,tilt:v.tilt,zoom:v.zoom});
+  }catch(e){say('연결이 느려요. 다시 눌러 주세요.')}
+  finally{walking=false;$('pad').classList.remove('busy')}
+}
+const spin=a=>{if(!H||H.over||!rv||walking)return;const v=rv.getViewpoint();rv.setViewpoint({pan:(v.pan+a+360)%360,tilt:v.tilt,zoom:v.zoom})};
+$('pGo').onclick=()=>walk(false);$('pBack').onclick=()=>walk(true);$('pLeft').onclick=()=>spin(-45);$('pRight').onclick=()=>spin(45);
+addEventListener('keydown',e=>{if(!H||H.over||$('leave').open)return;const f={ArrowUp:()=>walk(false),ArrowDown:()=>walk(true),ArrowLeft:()=>spin(-45),ArrowRight:()=>spin(45)}[e.key];if(f&&!/INPUT|SELECT/.test(e.target.tagName)){e.preventDefault();e.stopPropagation();f()}},true);
+/* 휴대폰은 주소창이 접히면서 화면 크기가 바뀐다. 그때마다 로드뷰에 알려야 누르는 위치가 맞는다 */
+const vo=new ResizeObserver(()=>rv?.relayout());vo.observe($('view'));
 const passed=()=>Math.round(((H.end||Date.now())-H.t0)/1000);
 function tick(){if(!H)return;$('tTime').textContent=clock(passed());$('tMove').textContent=H.moves+'번';$('tHint').textContent=H.hints+'번'}
 setInterval(()=>{if(H&&!H.over)tick()},1000);
