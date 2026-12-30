@@ -808,7 +808,7 @@ const passed=()=>Math.round(((H.end||Date.now())-H.t0)/1000);
 function tick(){if(!H)return;$('tTime').textContent=clock(passed());$('tMove').textContent=H.moves+'칸';$('tHint').textContent=(H.trip?H.rides:H.hints)+'번'}
 setInterval(()=>{if(H&&!H.over)tick()},1000);
 $('hWay').onclick=()=>{if(!H||H.over)return;H.hints++;$('clue').textContent=`${H.trip?H.trip.to+' 중심은':'집은'} ${WAY[Math.round(bearing(H.pos,H.home)/45)%8]}쪽으로 ${meters(left())}`;tick()};
-$('hMap').onclick=()=>{if(!H||H.over)return;H.hints++;$('here').hidden=false;$('here').replaceChildren();const at=new kakao.maps.LatLng(H.pos[1],H.pos[0]);new kakao.maps.Marker({map:new kakao.maps.Map($('here'),{center:at,level:left()>30000?11:left()>5000?8:4}),position:at});$('here').scrollIntoView({block:'nearest'});tick()};
+$('hMap').onclick=()=>{if(!H||H.over)return;H.hints++;$('here').hidden=false;$('here').replaceChildren();const at=new kakao.maps.LatLng(H.pos[1],H.pos[0]);new kakao.maps.Marker({map:new kakao.maps.Map($('here'),{center:at,level:H.trip?6:left()>30000?11:left()>5000?8:4}),position:at});$('here').scrollIntoView({block:'nearest'});tick()};
 $('giveup').onclick=()=>arrive(false);
 function arrive(win){
   if(!H||H.over)return;H.over=true;H.end=Date.now();tick();
@@ -856,8 +856,8 @@ async function startTrip(){
     /* 입구에서 1km쯤 떨어진 길에서 출발한다 */
     let from=null,bad=0;
     for(let i=0;i<40&&!from;i++){try{
-      const g=pickOne(gates),p=ahead(g.p,Math.random()*360,950+Math.random()*250),id=await nearest(p,200);if(!id)continue;
-      const pt=await show(id,p,true),d=gap(pt,g.p);if(d<.82||d>1.5||inCity(b,pt))continue;
+      const g=pickOne(gates),p=ahead(g.p,Math.random()*360,880+Math.random()*150),id=await nearest(p,120);if(!id)continue;
+      const pt=await show(id,p,true),d=gap(pt,g.p);if(d<.82||d>1.1||inCity(b,pt))continue;
       /* 이름 있는 일반 도로여야 막다른 골목이나 산책로에 갇히지 않는다 */
       const n=await roads();if(!n.length||n.some(t=>/고속/.test(t)))continue;from={id,pt,gate:g};
     }catch(e){if(++bad>4)throw e}}
