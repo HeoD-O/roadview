@@ -563,7 +563,7 @@ async function lookup(text){
 function choose(list){
   $('found').replaceChildren(...list.map(v=>{const b=document.createElement('button');b.type='button';b.textContent=v.name;b.setAttribute('aria-pressed','false');
     if(v.sub){const m=document.createElement('small');m.textContent=v.sub;b.append(m)}
-    b.onclick=()=>{house=v;$('found').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};return b}));
+    b.onclick=()=>{house=v;b.setAttribute('aria-pressed','true');$('found').replaceChildren(b);$('err').hidden=true};return b}));
 }
 $('addr').oninput=()=>{house=null;$('found').replaceChildren()};
 async function goalNear(p){for(const r of [40,100,200,400]){const id=await nearest(p,r);if(id)return {id,pt:await show(id,p,true)}}throw new Error('nohome')}
@@ -611,10 +611,11 @@ async function startHome(){
     if(!from)throw new Error('none');
     H={goal,home:house.p,near:Math.max(40,gap(goal.pt,house.p)*1000+15),from,pos:from.pt,id:+from.id,path:[from.pt],moves:0,hints:0,rides:0,ic:null,icAt:null,riding:false,t0:Date.now(),over:false};
     const mine=rv;for(const n of ['panoid_changed','position_changed'])kakao.maps.event.addListener(mine,n,()=>{if(mine===rv)step()});
-    strides(from.d);$('ride').hidden=true;seekIC();$('dest').textContent=`${house.name}, 여기서 약 ${meters(from.d)}`;$('clue').textContent='노란 화살표를 누르면 앞으로 갑니다.';$('here').hidden=true;$('here').replaceChildren();$('trip').scrollTop=0;tick();
+    strides(from.d);$('ride').hidden=true;seekIC();$('dest').textContent=`${house.name}, 출발 지점에서 약 ${meters(from.d)}`;$('clue').textContent='노란 화살표를 누르면 앞으로 갑니다.';$('here').hidden=true;$('here').replaceChildren();$('trip').scrollTop=0;tick();
   }catch(e){
     H=null;rv=null;$('rv').replaceChildren();viewMode(false);$('start').hidden=false;$('err').hidden=false;
     $('err').textContent={key:KEYERR,pick:'검색 결과에서 집을 고른 다음 출발을 눌러 주세요.',noaddr:'주소를 찾지 못했습니다. 도로명 주소나 건물 이름으로 다시 적어 주세요.',nohome:'집 근처 400m 안에 로드뷰가 없어 이 주소로는 할 수 없습니다.',none:'이 거리에서 출발할 길을 찾지 못했습니다. 출발 거리를 바꿔 보세요.'}[e.message]||'카카오맵 연결이 불안정합니다. 잠시 뒤 다시 시도해 주세요.';
+    if(e.message==='pick')$('found').scrollIntoView({block:'center'});
   }
   busy=false;$('wait').hidden=true;$('play').disabled=false;$('play').textContent='출발';
 }
@@ -721,7 +722,7 @@ async function drive(x){
   finally{walking=false;run.riding=false;$('wait').hidden=true}
   if(run!==H)return;
   if(!ok&&!H.over){if(+me.getPanoId()!==H.id)me.setPanoId(H.id,new kakao.maps.LatLng(H.pos[1],H.pos[0]));return say('그 출구에는 로드뷰가 없어요. 다른 출구를 골라 주세요.')}
-  run.rides++;run.ic=null;$('ride').hidden=true;$('clue').textContent=`${x.name}로 나왔습니다.`;step();
+  run.rides++;run.ic=null;$('ride').hidden=true;$('clue').textContent=`${x.name}로 나왔습니다.`;step();if(run===H&&!H.over)strides(left());
 }
 const passed=()=>Math.round(((H.end||Date.now())-H.t0)/1000);
 function tick(){if(!H)return;$('tTime').textContent=clock(passed());$('tMove').textContent=H.moves+'번';$('tHint').textContent=H.hints+'번'}
