@@ -712,7 +712,7 @@ const nearIC=async(p,r,pages)=>(await findIC('고속도로IC',p,r,pages)).sort((
 async function seekIC(){
   const run=H;if(run.icAt&&gap(run.icAt,run.pos)<.08)return;run.icAt=run.pos;
   try{const a=(await nearIC(run.pos,800))[0];if(run!==H||run.over)return;
-    const fresh=a&&a.name!==run.ic?.name;run.ic=a||null;$('ride').hidden=!a;if(a)$('ride').textContent=`${a.name}에서 고속도로 타기`;if(fresh)say('고속도로 입구를 찾았어요!');
+    const fresh=a&&a.name!==run.ic?.name;run.ic=a||null;$('ride').hidden=!a;if(a)$('ride').textContent=`${a.name}에서 고속도로 타기`;if(fresh){say('고속도로 입구를 찾았어요!');if(run.trip&&!run.rides)$('clue').textContent='입구에 다 왔어요. 파란 단추를 눌러 고속도로를 타세요.'}
   }catch(e){}
 }
 $('hIC').onclick=async()=>{const run=H;if(!run||run.over)return;$('clue').textContent='입구를 찾는 중';
@@ -835,9 +835,9 @@ async function wayICs(){
   for(const k of [.35,.68,1])for(const a of k<.5?[0]:[-45,0,45])spots.push(ahead(o,to+a,d*k*1000));
   const got=(await Promise.all(spots.map(p=>nearIC(p,20000).catch(()=>[])))).flat(),keep=[];
   if(!got.length)throw new Error('slow');
-  /* 도착지 안의 출구를 먼저 남기고, 나머지는 서로 7km 넘게 떨어진 것만 */
-  for(const v of [...got.filter(v=>H.trip.there(v.p)),...got])if(gap(o,v.p)<=RANGE&&!keep.some(k=>k.name===v.name||gap(k.p,v.p)<7))keep.push(v);
-  return keep.sort((a,b)=>gap(o,a.p)-gap(o,b.p)).slice(0,30);
+  /* 도착지 안의 출구를 먼저 남기고, 나머지는 서로 10km 넘게 떨어진 것만 */
+  for(const v of [...got.filter(v=>H.trip.there(v.p)),...got])if(gap(o,v.p)<=RANGE&&!keep.some(k=>k.name===v.name||gap(k.p,v.p)<10))keep.push(v);
+  return keep.sort((a,b)=>gap(o,b.p)-gap(o,a.p)); /* 먼 곳부터 */
 }
 function tripLook(to){
   $('goalname').textContent=to?`${to}까지 가 보세요`:'집 앞까지 찾아가세요';$('tThird').textContent=to?'고속도로':'힌트';$('imhome').hidden=!!to;
