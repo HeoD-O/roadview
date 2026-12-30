@@ -91,6 +91,13 @@ h1{font-size:clamp(34px,5vw,52px);font-weight:900;line-height:1.05;margin:0 0 12
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
 label{display:grid;gap:5px;font-weight:700}
 input{min-height:48px;border-radius:8px;width:100%}
+.row{margin-bottom:14px}
+#kind{border:0;padding:0;margin:0 0 16px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#kind legend{font-weight:700;padding:0;margin-bottom:5px}
+#kind label{position:relative;display:block}#kind input{position:absolute;inset:0;opacity:0;min-height:0;height:100%;cursor:pointer}
+#kind span{display:grid;place-items:center;min-height:48px;border-radius:8px;background:var(--deep);border:2px solid #5fa892}
+#kind input:checked+span{background:#fff;color:#04382c;border-color:#fff}#kind input:focus-visible+span{outline:3px solid var(--line);outline-offset:2px}
+.cover #kindtip{grid-column:1/-1;margin:0;font-size:15px;color:var(--soft)}
 .wide{width:100%;min-height:54px;font-size:18px}
 .plain{background:none;text-decoration:underline;text-underline-offset:4px;width:100%;margin-top:6px}
 details{margin:14px 0;border-top:1px solid #3f8d78;padding-top:12px}summary{font-weight:700;cursor:pointer;min-height:32px}
@@ -152,6 +159,12 @@ dialog .plain{color:var(--sign);font-weight:700}
       <label>출제 범위<select id="scope"></select></label>
       <label>고개 수<select id="turns"><option value="20">스무고개</option><option value="10">열고개</option></select></label>
     </div>
+    <fieldset id="kind"><legend>어떤 곳에서 시작할까요</legend>
+      <label><input type="radio" name="kind" value="전체" checked><span>전체</span></label>
+      <label><input type="radio" name="kind" value="마을"><span>마을</span></label>
+      <label><input type="radio" name="kind" value="자연"><span>자연</span></label>
+      <p id="kindtip"></p>
+    </fieldset>
     <div id="keybox">
       <label>카카오 JavaScript 키<input id="key" autocomplete="off" spellcheck="false" placeholder="처음 한 번만 넣으면 됩니다"></label>
       <details><summary>키 만드는 방법</summary><ol>
@@ -257,7 +270,7 @@ for(const [h,qs] of Object.entries(FIXED)) for(const q of qs){const b=document.c
 document.querySelectorAll('.make').forEach(m=>{const k=MAKE[m.dataset.m];k.b=m.querySelector('button');k.b.onclick=()=>ask(k.q());m.onchange=()=>refreshAsk()});
 
 /* ── 게임 상태 ── */
-let G = null, busy = false, opts = {scope:'전국',turns:20};
+let G = null, busy = false, opts = {scope:'전국',turns:20,kind:'전체'};
 const useful = q => {const v=new Set();for(const u of G.left){const r=q.can(u);if(r===null)return true;v.add(r);if(v.size>1)return true}return false};
 const open = q => G && !G.over && !busy && G.log.length<G.max && !G.log.some(l=>l.text===q.text) && useful(q);
 function ask(q){
@@ -364,12 +377,12 @@ $('map').addEventListener('pointerup',e=>{
 });
 
 /* ── 카카오 로드뷰 ── */
-let sdk=null,rv=null,client=null;
+let sdk=null,rv=null,client=null,places=null,geo=null;
 function loadSdk(key){
   return sdk??=new Promise((ok,no)=>{
-    const s=document.createElement('script');s.src=`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false`;
+    const s=document.createElement('script');s.src=`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&libraries=services&autoload=false`;
     const fail=()=>{sdk=null;s.remove();no(new Error('key'))};
-    s.onerror=fail;s.onload=()=>window.kakao?.maps?.load?kakao.maps.load(()=>{client=new kakao.maps.RoadviewClient();ok()}):fail();
+    s.onerror=fail;s.onload=()=>window.kakao?.maps?.load?kakao.maps.load(()=>{client=new kakao.maps.RoadviewClient();places=new kakao.maps.services.Places();geo=new kakao.maps.services.Geocoder();ok()}):fail();
     document.head.append(s);
   });
 }
@@ -382,19 +395,48 @@ async function show(id,p){
   await within(12000,ok=>{kakao.maps.event.addListener(rv,'init',ok);rv.setPanoId(id,at)});
   const q=rv.getPosition();return q?[q.getLng(),q.getLat()]:p;
 }
-async function spot(pool){
-  let u,slow=0;
-  for(let i=0;i<60;i++){
-    if(i%8===0)u=pickOne(pool);
-    const p=randomIn(u);
-    try{
-      const id=await nearest(p,i%8<4?400:1200);if(!id)continue;
-      const pt=await show(id,p),ans=U.find(v=>inside(v,pt))||u;
-      /* 경계에 너무 가까우면 어느 쪽인지 애매하므로 다시 뽑는다 */
-      if(!pool.includes(ans)||U.some(v=>v!==ans&&span(v,pt)[0]<.25))continue;
-      return {ans,pt,id};
-    }catch(e){if(++slow>3)throw e}
+/* 주변 장소 찾기: p에서 r미터 안의 가게·기관 */
+const SIGN=['CS2','OL7','BK9','PM9','PO3','HP8','MT1','FD6','CE7']; /* 편의점 주유소 은행 약국 공공기관 병원 마트 음식점 카페: 간판이 있는 곳 */
+const find=(code,p,r)=>within(7000,ok=>places.categorySearch(code,(d,st)=>ok(st==='ERROR'?null:st==='OK'?d.map(v=>[+v.x,+v.y]):[]),{location:new kakao.maps.LatLng(p[1],p[0]),radius:r,sort:kakao.maps.services.SortBy.DISTANCE}))
+  .then(v=>{if(!v)throw new Error('search');return v});
+const around=async(codes,p,r)=>(await Promise.all(codes.map(c=>find(c,p,r)))).flat();
+/* 그 자리에 건물(도로명주소)이 있는가 */
+const built=p=>within(7000,ok=>geo.coord2Address(p[0],p[1],(d,st)=>ok(st==='OK'&&!!d[0]?.road_address)));
+const shift=(p,e,n)=>[p[0]+e/(111320*Math.cos(p[1]*Math.PI/180)),p[1]+n/110950];
+const bearing=(p,q)=>(Math.atan2((q[0]-p[0])*Math.cos(p[1]*Math.PI/180),q[1]-p[1])*180/Math.PI+360)%360;
+const byArea=pool=>{let t=Math.random()*pool.reduce((a,u)=>a+u.area,0);return pool.find(u=>(t-=u.area)<0)||pool[0]};
+/* 경계에 너무 가까우면 어느 쪽인지 애매하므로 버린다 */
+function judge(pool,pt,u){const ans=U.find(v=>inside(v,pt))||u;return pool.includes(ans)&&!U.some(v=>v!==ans&&span(v,pt)[0]<.25)?ans:null}
+
+const PICK={
+  async 전체(pool,i,mem){
+    if(i%8===0)mem.u=pickOne(pool);
+    const p=randomIn(mem.u),id=await nearest(p,i%8<4?400:1200);if(!id)return;
+    const pt=await show(id,p),ans=judge(pool,pt,mem.u);return ans&&{ans,pt,id};
+  },
+  /* 가게가 둘 이상 모인 곳을 먼저 고르고, 그 앞 도로에서 가까운 가게를 바라보고 시작한다 */
+  async 마을(pool,i){
+    const u=pickOne(pool),list=await find(pickOne(SIGN),randomIn(u),5000);if(!list.length)return;
+    const shop=pickOne(list);if(!judge(pool,shop,u))return;
+    const id=await nearest(shop,30);if(!id)return;
+    const near=await around(SIGN,shop,50);if(near.length<(i<30?3:2))return;
+    const pt=await show(id,shop),ans=judge(pool,pt,u);if(!ans)return;
+    const see=near.map(q=>[gap(pt,q)*1000,q]).filter(v=>v[0]>6&&v[0]<35).sort((a,b)=>a[0]-b[0])[0];
+    return see&&{ans,pt,id,face:bearing(pt,see[1])};
+  },
+  /* 주변에 가게도 건물도 없는 길 */
+  async 자연(pool,i){
+    const far=i<40?400:i<70?200:100,codes=['FD6','CE7','CS2','PO3'],u=byArea(pool),p=randomIn(u);
+    const id=await nearest(p,500);if(!id||(await around(codes,p,far)).length)return;
+    const pt=await show(id,p),ans=judge(pool,pt,u);if(!ans||(await around(codes,pt,far)).length)return;
+    const ring=i<70?[[0,0],[35,0],[-35,0],[0,35],[0,-35],[60,60],[-60,60],[60,-60],[-60,-60]]:[[0,0]];
+    if((await Promise.all(ring.map(([e,n])=>built(shift(pt,e,n))))).some(Boolean))return;
+    return {ans,pt,id};
   }
+};
+async function spot(pool,kind){
+  let bad=0;const mem={};
+  for(let i=0;i<100;i++){try{const s=await PICK[kind](pool,i,mem);if(s)return s}catch(e){if(++bad>4)throw e}}
   throw new Error('none');
 }
 /* 이동 금지: 로드뷰 위를 투명한 판(#look)으로 덮고, 시점만 직접 돌린다 */
@@ -406,8 +448,9 @@ function turn(dp,dt,zoom=eye.zoom){
 }
 const needle=()=>$('north').firstChild.style.transform=`rotate(${-eye.pan}deg)`;
 function zoomTo(z){zoomF=clamp(z,-3,3);if(Math.round(zoomF)!==eye.zoom)turn(0,0,zoomF)}
-function lockView(id,pt){
+function lockView(id,pt,face){
   const v=rv.getViewpoint();eye={pan:v.pan,tilt:v.tilt,zoom:v.zoom};zoomF=v.zoom;needle();
+  if(face!==undefined)turn(face-eye.pan,eye.tilt); /* 간판 쪽을, 수평으로 */
   const mine=rv; /* 혹시라도 다른 지점으로 넘어가면 되돌린다 */
   kakao.maps.event.addListener(mine,'panoid_changed',()=>{if(mine===rv&&+mine.getPanoId()!==+id)mine.setPanoId(id,new kakao.maps.LatLng(pt[1],pt[0]))});
 }
@@ -442,7 +485,7 @@ async function start(){
   $('err').hidden=true;$('play').disabled=true;$('play').textContent='준비 중';
   try{
     await loadSdk(KAKAO_KEY||$('key').value.trim());store.set('key',$('key').value.trim());
-    $('start').hidden=true;$('wait').hidden=false;const s=await spot(pool);lockView(s.id,s.pt);
+    $('start').hidden=true;$('wait').hidden=false;const s=await spot(pool,opts.kind);lockView(s.id,s.pt,s.face);
     G={...s,left:[...pool],log:[],bad:[],sel:null,max:opts.turns,over:false};
     $('start').hidden=true;tab('ask');$('ask').scrollTop=0;
   }catch(e){
@@ -456,11 +499,16 @@ $('scope').innerHTML=opt(['전국',...Object.keys(AREA).filter(z=>z!=='제주도
 const http=location.protocol.startsWith('http')&&location.origin!=='null';
 $('origin').textContent=http?location.origin:'http://localhost:8080';
 $('key').value=store.get('key')||'';$('keybox').hidden=!!KAKAO_KEY;
+const TIP={전체:'도시든 산길이든 어디서나 시작합니다.',마을:'가게나 기관 앞에서, 간판이 있는 쪽을 보고 시작합니다.',자연:'주변에 가게와 건물이 없는 길에서 시작합니다. 단서가 적어 어려워요.'};
+const kindNow=()=>document.querySelector('[name=kind]:checked').value;
+const tipNow=()=>$('kindtip').textContent=TIP[kindNow()];
+{const k=store.get('kind');if(TIP[k])document.querySelector(`[name=kind][value=${k}]`).checked=true}
+$('kind').onchange=tipNow;tipNow();
 function stat(){const s=store.get('stat');$('stat').textContent=s?.n?`지금까지 ${s.n}판, ${s.w}번 정답${s.w?`, 평균 ${(s.sum/s.w).toFixed(1)}고개`:''}`:''}
 stat();
 $('setup').onsubmit=e=>{e.preventDefault();
   if(!KAKAO_KEY&&!$('key').value.trim()){$('err').hidden=false;$('err').textContent='카카오 JavaScript 키를 먼저 넣어 주세요.';return $('key').focus()}
-  opts={scope:$('scope').value,turns:+$('turns').value};start()};
+  opts={scope:$('scope').value,turns:+$('turns').value,kind:kindNow()};store.set('kind',opts.kind);start()};
 $('again').onclick=()=>{$('end').close();start()};
 $('quit').onclick=()=>{$('end').close();goHome()};
 $('end').addEventListener('cancel',e=>e.preventDefault());
