@@ -25,7 +25,12 @@ select,input{background:var(--deep);border:2px solid #5fa892;padding:0 10px;font
 #view{position:relative;background:var(--road)}
 #rv,#rv>div{position:absolute;inset:0}
 .chip{position:absolute;top:12px;z-index:5;background:rgba(20,24,25,.82);padding:0 14px;font-size:15px;font-weight:700}
-#home{left:12px}#big{right:12px;display:none}
+#home{left:12px;display:flex;align-items:center;gap:7px}
+#look{position:absolute;inset:0;z-index:3;touch-action:none;cursor:grab}#look:active{cursor:grabbing}#look:focus-visible{outline-offset:-4px}
+#nomove{position:absolute;z-index:4;left:50%;top:64px;transform:translateX(-50%);margin:0;padding:7px 14px;border-radius:8px;background:rgba(20,24,25,.88);font-weight:700;white-space:nowrap;pointer-events:none}
+#eye{position:absolute;z-index:5;right:12px;bottom:12px;display:grid;gap:6px}
+#eye button{width:44px;background:rgba(20,24,25,.82);font-size:20px;font-weight:900;display:grid;place-items:center;padding:0}
+#big{right:12px;display:none}
 #wait{position:absolute;inset:0;z-index:6;display:grid;place-content:center;text-align:center;background:var(--road);font-weight:700;padding:20px}
 #wait::before{content:'';height:8px;width:200px;margin:0 auto 18px;background:repeating-linear-gradient(90deg,var(--line) 0 32px,transparent 32px 56px);animation:drive .7s linear infinite}
 @keyframes drive{to{background-position:-56px 0}}
@@ -108,7 +113,10 @@ dialog .plain{color:var(--sign);font-weight:700}
 <main id="game">
   <section id="view" aria-label="로드뷰">
     <div id="rv"></div>
-    <button class="chip" id="home">처음 위치로</button>
+    <div id="look" tabindex="0" role="application" aria-label="로드뷰 둘러보기. 끌거나 화살표 키로 돌려 봅니다"></div>
+    <p id="nomove" role="status" hidden>이동은 할 수 없어요. 끌어서 둘러보세요.</p>
+    <div id="eye"><button id="ein" aria-label="로드뷰 확대">+</button><button id="eout" aria-label="로드뷰 축소">−</button><button id="north" aria-label="북쪽 보기"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 1l5 11H7z" fill="#ff6b52"/><path d="M12 23l5-11H7z" fill="#fff"/></svg></button></div>
+    <button class="chip" id="home"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z" fill="currentColor"/></svg>홈</button>
     <button class="chip" id="big">크게 보기</button>
     <div id="wait" hidden>로드뷰가 있는 길을 찾는 중</div>
   </section>
@@ -157,6 +165,11 @@ dialog .plain{color:var(--sign);font-weight:700}
     <p class="src" id="stat"></p>
   </form>
 </div>
+
+<dialog id="leave" aria-labelledby="ltitle">
+  <h2 id="ltitle">이 판을 그만둘까요?</h2><p>지금까지 물은 내용은 사라지고 처음 화면으로 돌아갑니다. 전적에는 남지 않아요.</p>
+  <button class="go" id="stay">계속하기</button><button class="plain" id="out">그만두고 홈으로</button>
+</dialog>
 
 <dialog id="end" aria-labelledby="etitle">
   <h2 id="etitle"></h2><p id="edesc"></p><div id="where"></div><div class="links" id="links"></div>
@@ -238,7 +251,7 @@ const MAKE = {
 };
 $('ask').innerHTML = `<h2>방향과 거리로 좁히기</h2>${mk('dir')}${mk('far')}`+Object.keys(FIXED).map(h=>`<h2>${h}</h2><div class="qs" data-g="${h}"></div>`).join('')
   +`<h2>시·도와 이름</h2>${mk('sido')}${mk('char')}<div id="logbox"><h2>지금까지 물은 것</h2><ol id="log"></ol></div>
-  <p class="src">방향과 거리는 처음 서 있던 지점을 기준으로 답합니다. 수원·창원처럼 구가 있는 일반 시는 시 하나로 셉니다. 경계: 통계청 SGIS, <a href="https://github.com/vuski/admdongkor" target="_blank" rel="noopener">vuski/admdongkor</a> (CC BY 4.0, 2026년 10월 기준, 단순화함)</p>`;
+  <p class="src">방향과 거리는 지금 서 있는 지점을 기준으로 답합니다. 수원·창원처럼 구가 있는 일반 시는 시 하나로 셉니다. 경계: 통계청 SGIS, <a href="https://github.com/vuski/admdongkor" target="_blank" rel="noopener">vuski/admdongkor</a> (CC BY 4.0, 2026년 10월 기준, 단순화함)</p>`;
 function mk(k){return `<div class="make" data-m="${k}">${MAKE[k].html}<button class="go">묻기</button></div>`}
 for(const [h,qs] of Object.entries(FIXED)) for(const q of qs){const b=document.createElement('button');b.textContent=q.text;b.onclick=()=>ask(q);q.b=b;document.querySelector(`[data-g="${h}"]`).append(b)}
 document.querySelectorAll('.make').forEach(m=>{const k=MAKE[m.dataset.m];k.b=m.querySelector('button');k.b.onclick=()=>ask(k.q());m.onchange=()=>refreshAsk()});
@@ -364,7 +377,7 @@ const within=(ms,run)=>new Promise((ok,no)=>{const t=setTimeout(()=>no(new Error
 const nearest=(p,r)=>within(7000,ok=>client.getNearestPanoId(new kakao.maps.LatLng(p[1],p[0]),r,ok));
 /* 파노라마를 띄우고, 실제 촬영 지점의 좌표를 돌려준다 */
 async function show(id,p){
-  const box=document.createElement('div');$('rv').replaceChildren(box);rv=new kakao.maps.Roadview(box);
+  const box=document.createElement('div');$('rv').replaceChildren(box);rv=new kakao.maps.Roadview(box,{disableZoomControl:true});
   const at=new kakao.maps.LatLng(p[1],p[0]);
   await within(12000,ok=>{kakao.maps.event.addListener(rv,'init',ok);rv.setPanoId(id,at)});
   const q=rv.getPosition();return q?[q.getLng(),q.getLat()]:p;
@@ -384,7 +397,42 @@ async function spot(pool){
   }
   throw new Error('none');
 }
-$('home').onclick=()=>{if(rv&&G)rv.setPanoId(G.id,new kakao.maps.LatLng(G.pt[1],G.pt[0]))};
+/* 이동 금지: 로드뷰 위를 투명한 판(#look)으로 덮고, 시점만 직접 돌린다 */
+let eye={pan:0,tilt:0,zoom:0},zoomF=0,tip=0;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function turn(dp,dt,zoom=eye.zoom){
+  if(!rv)return;eye={pan:((eye.pan+dp)%360+360)%360,tilt:clamp(eye.tilt+dt,-85,85),zoom:clamp(Math.round(zoom),-3,3)};
+  rv.setViewpoint(eye);needle();
+}
+const needle=()=>$('north').firstChild.style.transform=`rotate(${-eye.pan}deg)`;
+function zoomTo(z){zoomF=clamp(z,-3,3);if(Math.round(zoomF)!==eye.zoom)turn(0,0,zoomF)}
+function lockView(id,pt){
+  const v=rv.getViewpoint();eye={pan:v.pan,tilt:v.tilt,zoom:v.zoom};zoomF=v.zoom;needle();
+  const mine=rv; /* 혹시라도 다른 지점으로 넘어가면 되돌린다 */
+  kakao.maps.event.addListener(mine,'panoid_changed',()=>{if(mine===rv&&+mine.getPanoId()!==+id)mine.setPanoId(id,new kakao.maps.LatLng(pt[1],pt[0]))});
+}
+const F=new Map();let far=0;
+const look=$('look'),deg=()=>90/look.clientWidth/1.4**eye.zoom*(look.clientWidth<600?1:1.1);
+look.addEventListener('pointerdown',e=>{if(!F.size)far=0;F.set(e.pointerId,[e.clientX,e.clientY]);try{look.setPointerCapture(e.pointerId)}catch{}});
+look.addEventListener('pointermove',e=>{
+  const a=F.get(e.pointerId);if(!a)return;const b=[e.clientX,e.clientY],o=[...F].find(([i])=>i!==e.pointerId)?.[1];
+  F.set(e.pointerId,b);far+=Math.hypot(b[0]-a[0],b[1]-a[1]);if(far<5)return;
+  if(o){zoomTo(zoomF+2*Math.log2(Math.max(1,Math.hypot(b[0]-o[0],b[1]-o[1]))/Math.max(1,Math.hypot(a[0]-o[0],a[1]-o[1]))));return}
+  turn((a[0]-b[0])*deg(),(b[1]-a[1])*deg());
+});
+look.addEventListener('pointercancel',e=>F.delete(e.pointerId));
+look.addEventListener('pointerup',e=>{if(!F.delete(e.pointerId)||far>=5)return;$('nomove').hidden=false;clearTimeout(tip);tip=setTimeout(()=>$('nomove').hidden=true,1800)});
+look.addEventListener('wheel',e=>{e.preventDefault();zoomTo(zoomF-e.deltaY*.005)},{passive:false});
+look.addEventListener('keydown',e=>{const k={ArrowLeft:[-15,0],ArrowRight:[15,0],ArrowUp:[0,10],ArrowDown:[0,-10]}[e.key];if(k){e.preventDefault();turn(...k)}});
+$('ein').onclick=()=>zoomTo(eye.zoom+1);$('eout').onclick=()=>zoomTo(eye.zoom-1);$('north').onclick=()=>turn(-eye.pan,0);
+
+/* 홈: 진행 중인 판을 버리고 처음 화면으로 */
+function goHome(){
+  G=null;rv=null;$('rv').replaceChildren();$('game').classList.remove('big');$('big').textContent='크게 보기';
+  stat();$('start').hidden=false;
+}
+$('home').onclick=()=>{if(G&&!G.over&&G.log.length)$('leave').showModal();else goHome()};
+$('stay').onclick=()=>$('leave').close();$('out').onclick=()=>{$('leave').close();goHome()};
 $('big').onclick=()=>{const on=$('game').classList.toggle('big');$('big').textContent=on?'질문으로 돌아가기':'크게 보기';rv?.relayout()};
 
 /* ── 시작 ── */
@@ -394,7 +442,7 @@ async function start(){
   $('err').hidden=true;$('play').disabled=true;$('play').textContent='준비 중';
   try{
     await loadSdk(KAKAO_KEY||$('key').value.trim());store.set('key',$('key').value.trim());
-    $('start').hidden=true;$('wait').hidden=false;const s=await spot(pool);
+    $('start').hidden=true;$('wait').hidden=false;const s=await spot(pool);lockView(s.id,s.pt);
     G={...s,left:[...pool],log:[],bad:[],sel:null,max:opts.turns,over:false};
     $('start').hidden=true;tab('ask');$('ask').scrollTop=0;
   }catch(e){
@@ -414,7 +462,7 @@ $('setup').onsubmit=e=>{e.preventDefault();
   if(!KAKAO_KEY&&!$('key').value.trim()){$('err').hidden=false;$('err').textContent='카카오 JavaScript 키를 먼저 넣어 주세요.';return $('key').focus()}
   opts={scope:$('scope').value,turns:+$('turns').value};start()};
 $('again').onclick=()=>{$('end').close();start()};
-$('quit').onclick=()=>{$('end').close();stat();$('start').hidden=false};
+$('quit').onclick=()=>{$('end').close();goHome()};
 $('end').addEventListener('cancel',e=>e.preventDefault());
 }
 </script>
