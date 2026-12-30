@@ -396,8 +396,17 @@ async function show(id,p){
   const q=rv.getPosition();return q?[q.getLng(),q.getLat()]:p;
 }
 /* 주변 장소 찾기: p에서 r미터 안의 가게·기관 */
-const SIGN=['CS2','OL7','BK9','PM9','PO3','HP8','MT1','FD6','CE7']; /* 편의점 주유소 은행 약국 공공기관 병원 마트 음식점 카페: 간판이 있는 곳 */
-const find=(code,p,r)=>within(7000,ok=>places.categorySearch(code,(d,st)=>ok(st==='ERROR'?null:st==='OK'?d.map(v=>[+v.x,+v.y]):[]),{location:new kakao.maps.LatLng(p[1],p[0]),radius:r,sort:kakao.maps.services.SortBy.DISTANCE}))
+const SURE=['CS2','OL7','BK9','PM9']; /* 편의점 주유소 은행 약국: 1층이고 간판이 확실한 곳 */
+const SIGN=[...SURE,'MT1','FD6','CE7'];
+/* 지금 로드뷰에 적힌 도로 이름들. 아직 안 떴으면 잠깐 기다린다 */
+async function roads(){
+  for(let i=0;i<8;i++){
+    const t=[...$('rv').querySelectorAll('*')].filter(e=>!e.children.length).map(e=>e.textContent.trim()).filter(t=>/(로|길)$/.test(t));
+    if(t.length)return t;await new Promise(f=>setTimeout(f,120));
+  }
+  return [];
+}
+const find=(code,p,r)=>within(7000,ok=>places.categorySearch(code,(d,st)=>ok(st==='ERROR'?null:st==='OK'?d.map(v=>[+v.x,+v.y,(v.road_address_name||'').split(' ').at(-2)||'']):[]),{location:new kakao.maps.LatLng(p[1],p[0]),radius:r,sort:kakao.maps.services.SortBy.DISTANCE}))
   .then(v=>{if(!v)throw new Error('search');return v});
 const around=async(codes,p,r)=>(await Promise.all(codes.map(c=>find(c,p,r)))).flat();
 /* 그 자리에 건물(도로명주소)이 있는가 */
@@ -414,15 +423,15 @@ const PICK={
     const p=randomIn(mem.u),id=await nearest(p,i%8<4?400:1200);if(!id)return;
     const pt=await show(id,p),ans=judge(pool,pt,mem.u);return ans&&{ans,pt,id};
   },
-  /* 가게가 둘 이상 모인 곳을 먼저 고르고, 그 앞 도로에서 가까운 가게를 바라보고 시작한다 */
+  /* 간판이 확실한 가게를 먼저 고르고, 그 가게 주소의 도로(=정면)에 서서 가게를 바라보고 시작한다 */
   async 마을(pool,i){
-    const u=pickOne(pool),list=await find(pickOne(SIGN),randomIn(u),5000);if(!list.length)return;
-    const shop=pickOne(list);if(!judge(pool,shop,u))return;
+    const u=pickOne(pool),list=await find(pickOne(SURE),randomIn(u),8000);if(!list.length)return;
+    const shop=pickOne(list);if(!shop[2]||!judge(pool,shop,u))return;
     const id=await nearest(shop,30);if(!id)return;
-    const near=await around(SIGN,shop,50);if(near.length<(i<30?3:2))return;
-    const pt=await show(id,shop),ans=judge(pool,pt,u);if(!ans)return;
-    const see=near.map(q=>[gap(pt,q)*1000,q]).filter(v=>v[0]>6&&v[0]<35).sort((a,b)=>a[0]-b[0])[0];
-    return see&&{ans,pt,id,face:bearing(pt,see[1])};
+    if((await around(SIGN,shop,60)).length<(i<40?4:2))return;
+    const pt=await show(id,shop),ans=judge(pool,pt,u),far=gap(pt,shop)*1000;if(!ans||far<7||far>30)return;
+    if(!(await roads()).includes(shop[2]))return;
+    return {ans,pt,id,face:bearing(pt,shop)};
   },
   /* 주변에 가게도 건물도 없는 길 */
   async 자연(pool,i){
@@ -450,7 +459,7 @@ const needle=()=>$('north').firstChild.style.transform=`rotate(${-eye.pan}deg)`;
 function zoomTo(z){zoomF=clamp(z,-3,3);if(Math.round(zoomF)!==eye.zoom)turn(0,0,zoomF)}
 function lockView(id,pt,face){
   const v=rv.getViewpoint();eye={pan:v.pan,tilt:v.tilt,zoom:v.zoom};zoomF=v.zoom;needle();
-  if(face!==undefined)turn(face-eye.pan,eye.tilt); /* 간판 쪽을, 수평으로 */
+  if(face!==undefined){zoomF=-2;turn(face-eye.pan,eye.tilt+5,-2)} /* 간판 쪽을, 살짝 위로, 넓게 */
   const mine=rv; /* 혹시라도 다른 지점으로 넘어가면 되돌린다 */
   kakao.maps.event.addListener(mine,'panoid_changed',()=>{if(mine===rv&&+mine.getPanoId()!==+id)mine.setPanoId(id,new kakao.maps.LatLng(pt[1],pt[0]))});
 }
@@ -499,7 +508,7 @@ $('scope').innerHTML=opt(['전국',...Object.keys(AREA).filter(z=>z!=='제주도
 const http=location.protocol.startsWith('http')&&location.origin!=='null';
 $('origin').textContent=http?location.origin:'http://localhost:8080';
 $('key').value=store.get('key')||'';$('keybox').hidden=!!KAKAO_KEY;
-const TIP={전체:'도시든 산길이든 어디서나 시작합니다.',마을:'가게나 기관 앞에서, 간판이 있는 쪽을 보고 시작합니다.',자연:'주변에 가게와 건물이 없는 길에서 시작합니다. 단서가 적어 어려워요.'};
+const TIP={전체:'도시든 산길이든 어디서나 시작합니다.',마을:'편의점·은행·약국 같은 가게 앞에서, 간판 쪽을 보고 시작합니다.',자연:'주변에 가게와 건물이 없는 길에서 시작합니다. 단서가 적어 어려워요.'};
 const kindNow=()=>document.querySelector('[name=kind]:checked').value;
 const tipNow=()=>$('kindtip').textContent=TIP[kindNow()];
 {const k=store.get('kind');if(TIP[k])document.querySelector(`[name=kind][value=${k}]`).checked=true}
