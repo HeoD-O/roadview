@@ -94,6 +94,14 @@ select,input{background:var(--deep);border:2px solid #5fa892;padding:0 10px;font
 #trip h2{margin:0;font-size:26px;font-weight:900;line-height:1.15}#dest{margin:4px 0 14px;color:var(--soft)}
 #trip dl{display:grid;grid-template-columns:repeat(3,1fr);margin:0 0 14px;border-block:2px solid var(--deep)}#trip dl div{padding:8px 0}#trip dt{font-size:14px;color:var(--soft)}#trip dd{margin:0;font-size:24px;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}
 #clue{margin:0 0 14px;font-weight:700;font-size:18px}#trip .qs button{flex:1 1 150px;text-align:center}
+#exits{width:min(680px,calc(100vw - 20px));padding:18px;height:min(860px,96dvh);max-height:96dvh;overflow:hidden}#exits[open]{display:flex;flex-direction:column}
+#exits h2{font-size:26px}#xbox{position:relative;flex:1 1 52%;min-height:190px;border-radius:8px;overflow:hidden;background:#dfe9e4}#xmap{position:absolute;inset:0;font-size:13px}
+#xhere{position:absolute;z-index:3;top:10px;left:50%;transform:translateX(-50%);background:#0c2f26;color:#fff;font-weight:700;padding:0 16px;white-space:nowrap}
+#exits #xmsg{margin:8px 0 0;font-weight:700}#xlist{flex:1 1 30%;min-height:76px;overflow-y:auto;margin-top:8px;align-content:start}#xlist button[aria-pressed=true]{background:#1f5fc4;border-color:#1f5fc4;color:#fff}#xlist button[aria-pressed=true] small{color:#fff}
+#xend{padding-top:10px}#xend .go:disabled{background:#d6e2dc;color:#48665b}#xend .plain{min-height:38px}
+.pin{display:flex;flex-direction:column;align-items:center;min-height:0;padding:0 6px 4px;background:none;border-radius:0;font-weight:700;font-size:13px;line-height:1.2;color:#fff}
+.pin b{background:#1f5fc4;border:1.5px solid #fff;border-radius:5px;padding:3px 7px;margin-bottom:3px;white-space:nowrap}.pin i{width:15px;height:15px;border-radius:50%;background:#1f5fc4;border:3px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.5)}
+.pin.dot b{visibility:hidden}.pin.on b{visibility:visible;background:#d8361b;font-size:15px}.pin.on i{background:#d8361b}.pin.me b{background:#0c2f26}.pin.me i{background:#0c2f26}
 #ride{background:#1f5fc4;color:#fff;font-weight:900;min-height:50px;margin-bottom:10px}
 #xform{display:flex;gap:8px;margin-bottom:10px}#xform input{background:#fff;color:#0c2f26;border-color:#0c705a}#exits #xform .go{width:auto;flex:none}#exits p{margin-bottom:10px}#xmsg:empty{display:none}
 #stride{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-bottom:10px}#stride button{background:var(--deep);border:2px solid #5fa892;font-weight:700;padding:0 4px}#stride button[aria-pressed=true]{background:#fff;color:#04382c;border-color:#fff}
@@ -234,8 +242,9 @@ dialog .plain{color:var(--sign);font-weight:700}
 <dialog id="exits" aria-labelledby="xtitle">
   <h2 id="xtitle">어느 출구로 나갈까요?</h2><p id="xfrom"></p>
   <form id="xform"><input id="xname" type="text" autocomplete="off" enterkeyhint="search" aria-label="출구 이름" placeholder="출구 이름 (예: 대전)"><button class="go">찾기</button></form>
+  <div id="xbox"><div id="xmap"></div><button id="xhere" hidden>이 지역 출구 보기</button></div>
   <p id="xmsg" role="status"></p><div class="picks" id="xlist"></div>
-  <button class="plain" id="xclose">타지 않기</button>
+  <div id="xend"><button class="go" id="xgo" disabled>출구를 골라 주세요</button><button class="plain" id="xclose">타지 않기</button></div>
 </dialog>
 
 <dialog id="leave" aria-labelledby="ltitle">
@@ -694,15 +703,49 @@ $('hIC').onclick=async()=>{const run=H;if(!run||run.over)return;$('clue').textCo
   try{const a=(await nearIC(run.pos,20000,2))[0];if(run!==H||run.over)return;run.hints++;
     $('clue').textContent=a?`가까운 입구는 ${WAY[Math.round(bearing(run.pos,a.p)/45)%8]}쪽 ${meters(gap(run.pos,a.p)*1000)}, ${a.name}`:'20km 안에는 고속도로 입구가 없어요.';tick();
   }catch(e){$('clue').textContent='연결이 느려요. 다시 눌러 주세요.'}};
-function listExits(a){
-  const run=H;a=a.filter(v=>v.name!==run.ic.name).slice(0,12);
-  $('xlist').replaceChildren(...a.map(v=>{const b=document.createElement('button'),m=document.createElement('small');b.textContent=v.name;m.textContent=`${v.sub}, ${WAY[Math.round(bearing(run.pos,v.p)/45)%8]}쪽 ${meters(gap(run.pos,v.p)*1000)}`;b.append(m);b.onclick=()=>drive(v);return b}));
-  $('xmsg').textContent=a.length?'':'그런 이름의 출구가 없어요. 도시 이름이나 나들목 이름으로 찾아보세요.';
+/* 출구 지도: 타는 곳과 출구들을 함께 보여 주고, 고르면 가는 방향을 선으로 긋는다 */
+let X=null;
+const LL=p=>new kakao.maps.LatLng(p[1],p[0]);
+function pin(name,p,cls,go){
+  const el=document.createElement(go?'button':'div'),t=document.createElement('b'),d=document.createElement('i');el.className='pin '+cls;t.textContent=name;el.append(t,d);
+  if(go){el.type='button';el.setAttribute('aria-label',name);el.onclick=e=>{e.stopPropagation();go()}}
+  return {el,p,o:new kakao.maps.CustomOverlay({map:X.map,position:LL(p),content:el,xAnchor:.5,yAnchor:.86,clickable:true,zIndex:go?1:4})};
 }
-$('ride').onclick=async()=>{if(!H?.ic||H.over||walking)return;$('xfrom').textContent=`${H.ic.name}에서 들어갑니다. 가까운 출구를 고르거나, 먼 출구는 이름으로 찾으세요.`;$('xname').value='';$('xlist').replaceChildren();$('xmsg').textContent='가까운 출구를 찾는 중';$('exits').showModal();
-  try{listExits(await nearIC(H.pos,20000,3))}catch(e){$('xmsg').textContent='연결이 느려요. 이름으로 찾아보세요.'}};
-$('xform').onsubmit=async e=>{e.preventDefault();const t=$('xname').value.trim().replace(/\s*(IC|나들목)$/i,'');if(!t)return;$('xmsg').textContent='찾는 중';
-  try{const a=await findIC(t+'IC',null,0,2);listExits([...a.filter(v=>v.name.includes(t)),...a.filter(v=>!v.name.includes(t))])}catch(e){$('xmsg').textContent='연결이 느려요. 다시 찾아 주세요.'}};
+function openMap(){
+  $('xmap').replaceChildren();X={pins:[],pick:null,line:null,map:null};
+  X.map=new kakao.maps.Map($('xmap'),{center:LL(H.ic.p),level:9});X.me=pin('타는 곳',H.ic.p,'me');
+  kakao.maps.event.addListener(X.map,'idle',tidy);kakao.maps.event.addListener(X.map,'dragend',()=>$('xhere').hidden=false);
+}
+/* 이름표가 겹치면 점만 남긴다. 확대하면 다시 나온다 */
+function tidy(){
+  if(!X)return;const j=X.map.getProjection(),put=[];
+  for(const q of [X.me,...X.pins.filter(q=>q.v===X.pick),...X.pins.filter(q=>q.v!==X.pick)]){
+    const c=j.containerPointFromCoords(LL(q.p)),w=q.el.firstChild.offsetWidth/2+3,hit=put.some(([x,y,k])=>Math.abs(x-c.x)<k+w&&Math.abs(y-c.y)<30);
+    q.el.classList.toggle('dot',hit);if(!hit)put.push([c.x,c.y,w]);
+  }
+}
+function pickExit(v){
+  X.pick=v;X.line?.setMap(null);
+  X.line=new kakao.maps.Polyline({map:X.map,path:[LL(H.ic.p),LL(v.p)],strokeWeight:6,strokeColor:'#d8361b',strokeOpacity:.85,endArrow:true});
+  X.pins.forEach(q=>{const on=q.v===v;q.el.classList.toggle('on',on);q.o.setZIndex(on?5:1);q.row.setAttribute('aria-pressed',on);if(on)q.row.scrollIntoView({block:'nearest'})});
+  $('xgo').disabled=false;$('xgo').textContent=`${v.name}로 나가기 (${WAY[Math.round(bearing(H.ic.p,v.p)/45)%8]}쪽 ${meters(gap(H.ic.p,v.p)*1000)})`;tidy();
+}
+function listExits(a,fit=true){
+  if(!X||!H?.ic)return;a=a.filter(v=>v.name!==H.ic.name).slice(0,20);
+  X.pins.forEach(q=>q.o.setMap(null));X.line?.setMap(null);X.pick=X.line=null;$('xgo').disabled=true;$('xgo').textContent='출구를 골라 주세요';$('xhere').hidden=true;
+  X.pins=a.map(v=>{const row=document.createElement('button'),m=document.createElement('small');row.textContent=v.name;m.textContent=`${v.sub}, ${WAY[Math.round(bearing(H.ic.p,v.p)/45)%8]}쪽 ${meters(gap(H.ic.p,v.p)*1000)}`;row.append(m);row.setAttribute('aria-pressed','false');row.onclick=()=>pickExit(v);
+    return {...pin(v.name.replace(/IC$/,''),v.p,'',()=>pickExit(v)),v,row}});
+  $('xlist').replaceChildren(...X.pins.map(q=>q.row));$('xlist').scrollTop=0;
+  $('xmsg').textContent=a.length?'':fit?'그런 이름의 출구가 없어요. 도시나 나들목 이름으로 찾아보세요.':'이 지역에는 출구가 없어요. 지도를 옮겨 보세요.';
+  if(fit&&a.length){const b=new kakao.maps.LatLngBounds();[H.ic.p,...a.map(v=>v.p)].forEach(p=>b.extend(LL(p)));X.map.setBounds(b)}else tidy();
+}
+$('ride').onclick=async()=>{if(!H?.ic||H.over||walking)return;$('xfrom').textContent=`${H.ic.name}에서 탑니다. 지도나 목록에서 나갈 곳을 고르세요.`;$('xname').value='';$('xlist').replaceChildren();$('xgo').disabled=true;$('xhere').hidden=true;$('xmsg').textContent='가까운 출구를 찾는 중';$('exits').showModal();$('xname').blur();openMap();const me=X;
+  try{const a=await nearIC(H.ic.p,20000,3);if(X===me)listExits(a)}catch(e){$('xmsg').textContent='연결이 느려요. 이름으로 찾아보세요.'}};
+$('xhere').onclick=async()=>{const c=X.map.getCenter(),b=X.map.getBounds(),ne=b.getNorthEast(),me=X,p=[c.getLng(),c.getLat()];$('xmsg').textContent='찾는 중';
+  try{const a=await nearIC(p,Math.round(Math.min(20000,Math.max(3000,gap(p,[ne.getLng(),ne.getLat()])*1000))),3);if(X===me)listExits(a,false)}catch(e){$('xmsg').textContent='연결이 느려요. 다시 눌러 주세요.'}};
+$('xform').onsubmit=async e=>{e.preventDefault();const t=$('xname').value.trim().replace(/\s*(IC|나들목)$/i,''),me=X;if(!t)return;$('xname').blur();$('xmsg').textContent='찾는 중';
+  try{const a=await findIC(t+'IC',null,0,2);if(X===me)listExits([...a.filter(v=>v.name.includes(t)),...a.filter(v=>!v.name.includes(t))])}catch(e){$('xmsg').textContent='연결이 느려요. 다시 찾아 주세요.'}};
+$('xgo').onclick=()=>{if(X?.pick)drive(X.pick)};
 $('xclose').onclick=()=>$('exits').close();
 /* 출구 근처 지점을 차례로 보며 고속도로 본선이 아닌 일반 도로에 내린다 */
 async function drive(x){
