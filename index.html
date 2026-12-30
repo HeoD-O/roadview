@@ -96,12 +96,12 @@ select,input{background:var(--deep);border:2px solid #5fa892;padding:0 10px;font
 #clue{margin:0 0 14px;font-weight:700;font-size:18px}#trip .qs button{flex:1 1 150px;text-align:center}
 #exits{width:min(680px,calc(100vw - 20px));padding:18px;height:min(860px,96dvh);max-height:96dvh;overflow:hidden}#exits[open]{display:flex;flex-direction:column}
 #exits h2{font-size:26px}#xbox{position:relative;flex:1 1 52%;min-height:190px;border-radius:8px;overflow:hidden;background:#dfe9e4}#xmap{position:absolute;inset:0;font-size:13px}
-#xhere{position:absolute;z-index:3;top:10px;left:50%;transform:translateX(-50%);background:#0c2f26;color:#fff;font-weight:700;padding:0 16px;white-space:nowrap}
-#exits #xmsg{margin:8px 0 0;font-weight:700}#xlist{flex:1 1 30%;min-height:76px;overflow-y:auto;margin-top:8px;align-content:start;grid-auto-rows:max-content}#xlist button[aria-pressed=true]{background:#1f5fc4;border-color:#1f5fc4;color:#fff}#xlist button[aria-pressed=true] small{color:#fff}
-#xend{padding-top:10px}#xend .go:disabled{background:#d6e2dc;color:#48665b}#xend .plain{min-height:38px}
+#xhere{position:absolute;z-index:3;bottom:10px;right:10px;background:#0c2f26;color:#fff;font-weight:700;padding:0 16px;white-space:nowrap}
+#exits #xmsg{margin:8px 0 0;font-weight:700}#xlist{flex:1 1 30%;min-height:76px;overflow-y:auto;margin-top:8px;display:flex;flex-direction:column}#xlist button{flex:none;height:auto;padding:9px 13px}#xlist button[aria-pressed=true]{background:#1f5fc4;border-color:#1f5fc4;color:#fff}#xlist button[aria-pressed=true] small{color:#fff}
+#xend{padding-top:10px}#xgo{padding:8px 12px;line-height:1.3}#xend .go:disabled{background:#d6e2dc;color:#48665b}#xend .plain{min-height:38px}
 .pin{display:flex;flex-direction:column;align-items:center;min-height:0;padding:0 6px 4px;background:none;border-radius:0;font-weight:700;font-size:13px;line-height:1.2;color:#fff}
 .pin b{background:#1f5fc4;border:1.5px solid #fff;border-radius:5px;padding:3px 7px;margin-bottom:3px;white-space:nowrap}.pin i{width:15px;height:15px;border-radius:50%;background:#1f5fc4;border:3px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.5)}
-.pin.dot b{visibility:hidden}.pin.on b{visibility:visible;background:#d8361b;font-size:15px}.pin.on i{background:#d8361b}.pin.me b{background:#0c2f26}.pin.me i{background:#0c2f26}
+.pin.dot b{visibility:hidden}.pin.on b{visibility:visible;background:#d8361b}.pin.on i{background:#d8361b}.pin.me b{background:#0c2f26}.pin.me i{background:#0c2f26}
 #ride{background:#1f5fc4;color:#fff;font-weight:900;min-height:50px;margin-bottom:10px}
 #xform{display:flex;gap:8px;margin-bottom:10px}#xform input{background:#fff;color:#0c2f26;border-color:#0c705a}#exits #xform .go{width:auto;flex:none}#exits p{margin-bottom:10px}#xmsg:empty{display:none}
 #stride{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-bottom:10px}#stride button{background:var(--deep);border:2px solid #5fa892;font-weight:700;padding:0 4px}#stride button[aria-pressed=true]{background:#fff;color:#04382c;border-color:#fff}
@@ -726,7 +726,7 @@ function pickExit(v){
   X.pick=v;X.line?.setMap(null);
   X.line=new kakao.maps.Polyline({map:X.map,path:[LL(H.ic.p),LL(v.p)],strokeWeight:6,strokeColor:'#d8361b',strokeOpacity:.85,endArrow:true});
   X.pins.forEach(q=>{const on=q.v===v;q.el.classList.toggle('on',on);q.o.setZIndex(on?5:1);q.row.setAttribute('aria-pressed',on);if(on)q.row.scrollIntoView({block:'nearest'})});
-  $('xgo').disabled=false;$('xgo').textContent=`${v.name}로 나가기 (${WAY[Math.round(bearing(H.ic.p,v.p)/45)%8]}쪽 ${meters(gap(H.ic.p,v.p)*1000)})`;tidy();
+  $('xgo').disabled=false;$('xgo').textContent=`${v.name}로 나가기`;tidy();
 }
 function listExits(a,fit=true){
   if(!X||!H?.ic)return;a=a.filter(v=>v.name!==H.ic.name).slice(0,20);
@@ -735,7 +735,7 @@ function listExits(a,fit=true){
     return {...pin(v.name.replace(/IC$/,''),v.p,'',()=>pickExit(v)),v,row}});
   $('xlist').replaceChildren(...X.pins.map(q=>q.row));$('xlist').scrollTop=0;
   $('xmsg').textContent=a.length?'':fit?'그런 이름의 출구가 없어요. 도시나 나들목 이름으로 찾아보세요.':'이 지역에는 출구가 없어요. 지도를 옮겨 보세요.';
-  if(fit&&a.length){const b=new kakao.maps.LatLngBounds();[H.ic.p,...a.map(v=>v.p)].forEach(p=>b.extend(LL(p)));X.map.setBounds(b)}else tidy();
+  if(fit&&a.length){const b=new kakao.maps.LatLngBounds();[H.ic.p,...a.map(v=>v.p)].forEach(p=>b.extend(LL(p)));X.map.setBounds(b,56,40,24,40)}else tidy();
 }
 $('ride').onclick=async()=>{if(!H?.ic||H.over||walking)return;$('xfrom').textContent=`${H.ic.name}에서 탑니다. 지도나 목록에서 나갈 곳을 고르세요.`;$('xname').value='';$('xlist').replaceChildren();$('xgo').disabled=true;$('xhere').hidden=true;$('xmsg').textContent='가까운 출구를 찾는 중';$('exits').showModal();$('xname').blur();openMap();const me=X;
   try{const a=await nearIC(H.ic.p,20000,3);if(X===me)listExits(a)}catch(e){$('xmsg').textContent='연결이 느려요. 이름으로 찾아보세요.'}};
@@ -745,25 +745,45 @@ $('xform').onsubmit=async e=>{e.preventDefault();const t=$('xname').value.trim()
   try{const a=await findIC(t+'IC',null,0,2);if(X===me)listExits([...a.filter(v=>v.name.includes(t)),...a.filter(v=>!v.name.includes(t))])}catch(e){$('xmsg').textContent='연결이 느려요. 다시 찾아 주세요.'}};
 $('xgo').onclick=()=>{if(X?.pick)drive(X.pick)};
 $('xclose').onclick=()=>$('exits').close();
-/* 출구 근처 지점을 차례로 보며 고속도로 본선이 아닌 일반 도로에 내린다 */
+/* 그 나들목의 톨게이트. 이름이 같은 것을 먼저, 없으면 1.2km 안의 가장 가까운 것 */
+async function tollOf(x){
+  const base=x.name.replace(/IC$/,''),got=[];
+  await within(9000,ok=>places.keywordSearch(base+'톨게이트',(d,st)=>{if(st==='OK')got.push(...d);ok()},{location:LL(x.p),radius:4000,sort:kakao.maps.services.SortBy.DISTANCE}));
+  const a=got.filter(v=>/톨게이트/.test(v.category_name)).map(v=>({name:v.place_name,p:[+v.x,+v.y]})).sort((m,n)=>gap(x.p,m.p)-gap(x.p,n.p));
+  return a.find(v=>v.name.replace(/(TG|톨게이트|요금소).*$/,'')===base)||a.find(v=>gap(x.p,v.p)<1.2)||null;
+}
+const ahead=(p,a,d)=>shift(p,d*Math.sin(a*Math.PI/180),d*Math.cos(a*Math.PI/180));
+/* 톨게이트를 막 빠져나온 자리에 내린다. 본선(나들목 좌표)에서 톨게이트를 향한 방향이 곧 나가는 방향이다.
+   톨게이트가 없는 나들목은 나들목 바로 옆의, 본선이 아닌 가장 가까운 길에 내린다 */
 async function drive(x){
   if(walking||!H||H.over)return;const run=H,me=rv;walking=true;run.riding=true;$('exits').close();$('wait').textContent=`${x.name}까지 고속도로를 달리는 중`;$('wait').hidden=false;
-  let ok=false;
+  let ok=false,face=null,toll=null;const gone=()=>run!==H||me!==rv;
   try{
-    const ring=r=>Array.from({length:8},(_,i)=>shift(x.p,r*Math.sin(i*Math.PI/4),r*Math.cos(i*Math.PI/4)));
-    const ids=[...new Set((await Promise.all([[x.p],ring(250),ring(450),ring(700)].flat().map(p=>nearest(p,150)))).filter(Boolean).map(Number))].filter(id=>id!==+me.getPanoId());
-    let first=0;
-    for(const id of ids.slice(0,12)){
-      await hop(me,id);await new Promise(f=>setTimeout(f,450));first||=id;
-      const t=await roads();if(t.length&&!t.some(n=>/고속/.test(n))){ok=true;break}
-      if(run!==H)return;
+    toll=await tollOf(x).catch(()=>null);
+    if(toll){
+      const out=bearing(x.p,toll.p),far=gap(x.p,toll.p)>.04;
+      for(const [p,r] of far?[[ahead(toll.p,out,70),50],[ahead(toll.p,out,40),60],[toll.p,60],[toll.p,150]]:[[toll.p,60],[toll.p,150]]){
+        const id=await nearest(p,r);if(!id)continue;
+        if(gone())return;if(+id!==+me.getPanoId())await hop(me,id);
+        ok=true;face=far?out:null;break;
+      }
     }
-    if(!ok&&first){await hop(me,first);ok=true}
+    if(!ok){
+      const ring=r=>Array.from({length:8},(_,i)=>ahead(x.p,i*45,r));
+      const ids=[...new Set((await Promise.all([[x.p],ring(80),ring(170),ring(280)].flat().map(p=>nearest(p,60)))).filter(Boolean).map(Number))].filter(id=>id!==+me.getPanoId());
+      if(!ids.length){const id=await nearest(x.p,500);if(id)ids.push(+id)}
+      for(const id of ids.slice(0,10)){
+        if(gone())return;await hop(me,id);ok=true;await new Promise(f=>setTimeout(f,450));
+        if(!(await roads()).some(n=>/고속/.test(n)))break;
+        if(id===ids.slice(0,10).at(-1))await hop(me,ids[0]);
+      }
+    }
   }catch(e){}
   finally{walking=false;run.riding=false;$('wait').hidden=true}
-  if(run!==H)return;
-  if(!ok&&!H.over){if(+me.getPanoId()!==H.id)me.setPanoId(H.id,new kakao.maps.LatLng(H.pos[1],H.pos[0]));return say('그 출구에는 로드뷰가 없어요. 다른 출구를 골라 주세요.')}
-  run.rides++;run.ic=null;$('ride').hidden=true;$('clue').textContent=`${x.name}로 나왔습니다.`;step();
+  if(gone())return;
+  if(!ok){if(+me.getPanoId()!==H.id)me.setPanoId(H.id,LL(H.pos));return say('그 출구에는 로드뷰가 없어요. 다른 출구를 골라 주세요.')}
+  if(face!==null)me.setViewpoint({pan:face,tilt:0,zoom:0});
+  run.rides++;run.ic=null;$('ride').hidden=true;$('clue').textContent=face!==null?`${toll.name}를 빠져나왔습니다. 앞으로 가면 일반 도로예요.`:`${x.name} 출구로 나왔습니다.`;step();
 }
 const passed=()=>Math.round(((H.end||Date.now())-H.t0)/1000);
 function tick(){if(!H)return;$('tTime').textContent=clock(passed());$('tMove').textContent=H.moves+'칸';$('tHint').textContent=H.hints+'번'}
