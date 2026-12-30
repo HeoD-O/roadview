@@ -401,7 +401,7 @@ async function spot(pool){
 let eye={pan:0,tilt:0,zoom:0},zoomF=0,tip=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function turn(dp,dt,zoom=eye.zoom){
-  if(!rv)return;eye={pan:((eye.pan+dp)%360+360)%360,tilt:clamp(eye.tilt+dt,-85,85),zoom:clamp(Math.round(zoom),-3,3)};
+  if(!rv)return;eye={pan:((eye.pan+dp)%360+360)%360,tilt:clamp(eye.tilt-dt,-85,85)/* 카카오는 +가 아래쪽 */,zoom:clamp(Math.round(zoom),-3,3)};
   rv.setViewpoint(eye);needle();
 }
 const needle=()=>$('north').firstChild.style.transform=`rotate(${-eye.pan}deg)`;
@@ -412,7 +412,7 @@ function lockView(id,pt){
   kakao.maps.event.addListener(mine,'panoid_changed',()=>{if(mine===rv&&+mine.getPanoId()!==+id)mine.setPanoId(id,new kakao.maps.LatLng(pt[1],pt[0]))});
 }
 const F=new Map();let far=0;
-const look=$('look'),deg=()=>90/look.clientWidth/1.4**eye.zoom*(look.clientWidth<600?1:1.1);
+const look=$('look'),deg=()=>60/look.clientHeight/1.1**eye.zoom;
 look.addEventListener('pointerdown',e=>{if(!F.size)far=0;F.set(e.pointerId,[e.clientX,e.clientY]);try{look.setPointerCapture(e.pointerId)}catch{}});
 look.addEventListener('pointermove',e=>{
   const a=F.get(e.pointerId);if(!a)return;const b=[e.clientX,e.clientY],o=[...F].find(([i])=>i!==e.pointerId)?.[1];
